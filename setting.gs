@@ -3,6 +3,9 @@
  * FILE          : setting.gs
  * MODULE        : Service Pengaturan Akun Toko, Direct QRIS, Logo & Auto Clean Drive
  * DEVELOPER     : ardinakadigital@gmail.com
+ * UPDATED       : Tahap 2 — Hash password saat update di simpanFieldProfilStore,
+ *                 sembunyikan password plaintext di getStoreSettingsData, &
+ *                 guard verifySessionToken(token, 'ADMIN')
  * ============================================================================
  */
 
@@ -35,8 +38,8 @@ function getStoreFolderIdFromRow(sheet, rowNum, namaToko) {
     if (match && match[1]) {
       return match[1];
     }
-  } catch(e) {}
-  
+  } catch (e) {}
+
   // Fallback: Cari/Buat Folder Toko di dalam "KU-GADAI-APP"
   try {
     var rootFolders = DriveApp.getFoldersByName("KU-GADAI-APP");
@@ -46,17 +49,20 @@ function getStoreFolderIdFromRow(sheet, rowNum, namaToko) {
       return storeFolders.next().getId();
     } else {
       var newFolder = rootFolder.createFolder(namaToko);
-      try { newFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch(e) {}
+      try { newFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
       return newFolder.getId();
     }
-  } catch(e) {
+  } catch (e) {
     return null;
   }
 }
 
 // MEMBACA DATA PROFIL DARI MASTER SHEET (Pendaftaran_Global)
-function getStoreSettingsData(dbId, username) {
+function getStoreSettingsData(dbId, username, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "ADMIN");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var masterSheet = getMasterSheet();
     var lastRow = masterSheet.getLastRow();
     var profileData = null;
@@ -68,7 +74,7 @@ function getStoreSettingsData(dbId, username) {
 
       for (var i = 0; i < data.length; i++) {
         var dbUser = data[i][5] ? String(data[i][5]).trim().toLowerCase() : "";
-        
+
         if (cleanUser && dbUser === cleanUser) {
           profileData = {
             rowNum: i + 2,
@@ -77,9 +83,9 @@ function getStoreSettingsData(dbId, username) {
             noWa: data[i][3] || "-",
             alamat: data[i][4] || "-",
             username: data[i][5] || "-",
-            password: data[i][6] || "••••••••",
+            password: "••••••••", // Jangan pernah kirim password/hash ke client
             qrisUrl: getDirectImageUrl(data[i][11] || ""), // Kolom 12 (L)
-            bankAccountsJson: data[i][12] || "[]",        // Kolom 13 (M)
+            bankAccountsJson: data[i][12] || "[]",         // Kolom 13 (M)
             logoUrl: getDirectImageUrl(data[i][13] || "")  // Kolom 14 (N)
           };
           break;
@@ -94,21 +100,24 @@ function getStoreSettingsData(dbId, username) {
     var bankAccounts = [];
     try {
       bankAccounts = JSON.parse(profileData.bankAccountsJson || "[]");
-    } catch(e) { bankAccounts = []; }
+    } catch (e) { bankAccounts = []; }
 
     return {
       status: "SUCCESS",
       profile: profileData,
       bankAccounts: bankAccounts
     };
-  } catch(err) {
+  } catch (err) {
     return { status: "FAILED", pesan: "Gagal memuat pengaturan: " + err.toString() };
   }
 }
 
 // SIMPAN UPDATE PROFIL VIA DROPDOWN SELECTOR
-function simpanFieldProfilStore(username, fieldType, newValue) {
+function simpanFieldProfilStore(username, fieldType, newValue, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "ADMIN");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     if (!fieldType || !newValue || String(newValue).trim() === "") {
       return { status: "FAILED", pesan: "Pilih opsi parameter dan isi nilai barunya!" };
     }
@@ -141,30 +150,36 @@ function simpanFieldProfilStore(username, fieldType, newValue) {
           masterSheet.getRange(rowNum, 5).setValue(cleanVal);
           fieldLabel = "Alamat Operasional Toko";
         } else if (fieldType === 'password') {
-          masterSheet.getRange(rowNum, 7).setValue(cleanVal);
-          fieldLabel = "Password Akses Admin";
+          if (cleanVal.length < 6) {
+            return { status: "FAILED", pesan: "Password baru minimal 6 karakter!" };
+          }
+          masterSheet.getRange(rowNum, 7).setValue(hashPassword(cleanVal));
+          fieldLabel = "Password Akses Admin (terenkripsi SHA-256)";
         } else {
           return { status: "FAILED", pesan: "Parameter update tidak valid!" };
         }
 
         var currentNamaToko = masterSheet.getRange(rowNum, 2).getValue();
 
-        return { 
-          status: "SUCCESS", 
+        return {
+          status: "SUCCESS",
           pesan: "Berhasil memperbarui " + fieldLabel + "!",
           namaToko: currentNamaToko
         };
       }
     }
     return { status: "FAILED", pesan: "Akun toko tidak ditemukan!" };
-  } catch(err) {
+  } catch (err) {
     return { status: "FAILED", pesan: "Gagal menyimpan perubahan: " + err.toString() };
   }
 }
 
 // UNGGAH LOGO PERUSAHAAN/TOKO -> OTOMATIS TIMPA & HAPUS FILE LAMA DARI DRIVE
-function uploadLogoStore(username, base64Data, fileName) {
+function uploadLogoStore(username, base64Data, fileName, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "ADMIN");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var masterSheet = getMasterSheet();
     var lastRow = masterSheet.getLastRow();
     if (lastRow <= 1) return { status: "FAILED", pesan: "Data toko tidak ditemukan!" };
@@ -191,8 +206,8 @@ function uploadLogoStore(username, base64Data, fileName) {
     if (oldFileId) {
       try {
         var oldFile = DriveApp.getFileById(oldFileId);
-        oldFile.setTrashed(true); // Masukkan ke sampah Drive / Hapus
-      } catch(e) {
+        oldFile.setTrashed(true);
+      } catch (e) {
         Logger.log("File logo lama tidak dapat dihapus: " + e.toString());
       }
     }
@@ -201,7 +216,7 @@ function uploadLogoStore(username, base64Data, fileName) {
     var targetFolderId = getStoreFolderIdFromRow(masterSheet, targetRow, namaToko);
     var targetFolder = null;
     if (targetFolderId) {
-      try { targetFolder = DriveApp.getFolderById(targetFolderId); } catch(e) {}
+      try { targetFolder = DriveApp.getFolderById(targetFolderId); } catch (e) {}
     }
     if (!targetFolder) {
       var rootFolders = DriveApp.getFoldersByName("KU-GADAI-APP");
@@ -215,7 +230,7 @@ function uploadLogoStore(username, base64Data, fileName) {
     var blob = Utilities.newBlob(bytes, contentType, "LOGO_" + namaToko.replace(/[^a-zA-Z0-9]/g, "_") + "_" + fileName);
 
     var file = targetFolder.createFile(blob);
-    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch(e) {}
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
 
     // 4. GENERATE DIRECT DISPLAY URL AGAR BISA TAMPIL DI <img> (Disimpan di Kolom 14 / N)
     var directUrl = "https://lh3.googleusercontent.com/d/" + file.getId();
@@ -226,14 +241,17 @@ function uploadLogoStore(username, base64Data, fileName) {
       pesan: "Logo Perusahaan/Toko berhasil diperbarui dan disimpan di Drive Toko!",
       logoUrl: directUrl
     };
-  } catch(err) {
+  } catch (err) {
     return { status: "FAILED", pesan: "Gagal unggah Logo: " + err.toString() };
   }
 }
 
 // UNGGAH FOTO QRIS TOKO -> DENGAN OTOMATISASI SIMPAN DI FOLDER TOKO & HAPUS FILE LAMA
-function uploadQrisStore(username, base64Data, fileName) {
+function uploadQrisStore(username, base64Data, fileName, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "ADMIN");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var masterSheet = getMasterSheet();
     var lastRow = masterSheet.getLastRow();
     if (lastRow <= 1) return { status: "FAILED", pesan: "Data toko tidak ditemukan!" };
@@ -260,8 +278,8 @@ function uploadQrisStore(username, base64Data, fileName) {
     if (oldFileId) {
       try {
         var oldFile = DriveApp.getFileById(oldFileId);
-        oldFile.setTrashed(true); // Masukkan ke sampah Drive
-      } catch(e) {
+        oldFile.setTrashed(true);
+      } catch (e) {
         Logger.log("File lama tidak dapat dihapus: " + e.toString());
       }
     }
@@ -270,7 +288,7 @@ function uploadQrisStore(username, base64Data, fileName) {
     var targetFolderId = getStoreFolderIdFromRow(masterSheet, targetRow, namaToko);
     var targetFolder = null;
     if (targetFolderId) {
-      try { targetFolder = DriveApp.getFolderById(targetFolderId); } catch(e) {}
+      try { targetFolder = DriveApp.getFolderById(targetFolderId); } catch (e) {}
     }
     if (!targetFolder) {
       var rootFolders = DriveApp.getFoldersByName("KU-GADAI-APP");
@@ -284,7 +302,7 @@ function uploadQrisStore(username, base64Data, fileName) {
     var blob = Utilities.newBlob(bytes, contentType, "QRIS_" + namaToko.replace(/[^a-zA-Z0-9]/g, "_") + "_" + fileName);
 
     var file = targetFolder.createFile(blob);
-    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch(e) {}
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
 
     // 4. GENERATE DIRECT DISPLAY URL AGAR BISA TAMPIL DI <img>
     var directUrl = "https://lh3.googleusercontent.com/d/" + file.getId();
@@ -295,14 +313,17 @@ function uploadQrisStore(username, base64Data, fileName) {
       pesan: "Gambar QRIS Toko berhasil diperbarui & disimpan di Folder Drive Toko!",
       qrisUrl: directUrl
     };
-  } catch(err) {
+  } catch (err) {
     return { status: "FAILED", pesan: "Gagal unggah QRIS: " + err.toString() };
   }
 }
 
 // SIMPAN DAFTAR REKENING BANK TOKO
-function simpanBankAccountsStore(username, bankAccountsArray) {
+function simpanBankAccountsStore(username, bankAccountsArray, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "ADMIN");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var masterSheet = getMasterSheet();
     var lastRow = masterSheet.getLastRow();
     if (lastRow <= 1) return { status: "FAILED", pesan: "Data toko tidak ditemukan!" };
@@ -319,7 +340,7 @@ function simpanBankAccountsStore(username, bankAccountsArray) {
       }
     }
     return { status: "FAILED", pesan: "Akun toko tidak ditemukan!" };
-  } catch(err) {
+  } catch (err) {
     return { status: "FAILED", pesan: "Gagal menyimpan rekening: " + err.toString() };
   }
 }

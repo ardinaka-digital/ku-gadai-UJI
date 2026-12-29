@@ -3,6 +3,9 @@
  * FILE          : login.gs
  * MODULE        : Services Autentikasi, Registrasi Toko, & Reset Password Pro
  * DEVELOPER     : ardinakadigital@gmail.com
+ * UPDATED       : Tahap 2 — Hashing password (auto-migrasi dari plaintext),
+ *                 session token, hapus pengiriman password lama via email, &
+ *                 reset password aman menggunakan password sementara
  * ============================================================================
  */
 const MASTER_SS_ID = "1L6DSpXUBOxegHvkIQoPPpnDRdWZU1YaxVAhjjt8BYuE";
@@ -26,7 +29,7 @@ function simpanDevSettingsConfig(emailDev, phoneDev, ccEmails, showContact) {
     props.setProperty("DEV_CC_EMAILS", String(ccEmails || "").trim());
     props.setProperty("DEV_SHOW_CONTACT", showContact ? "true" : "false");
     return { status: "SUCCESS", pesan: "Pengaturan Notifikasi Email & Kontak berhasil disimpan!" };
-  } catch(err) {
+  } catch (err) {
     return { status: "FAILED", pesan: "Gagal menyimpan pengaturan: " + err.toString() };
   }
 }
@@ -46,8 +49,8 @@ function getMasterSheet() {
   if (!sheet) {
     sheet = ss.insertSheet("Pendaftaran_Global");
     sheet.appendRow([
-      "Tanggal Daftar", "Nama Toko", "Email Admin", "No WA", "Alamat Toko", 
-      "Username", "Password", "Expired Date", "Status Akun", 
+      "Tanggal Daftar", "Nama Toko", "Email Admin", "No WA", "Alamat Toko",
+      "Username", "Password", "Expired Date", "Status Akun",
       "Link Folder Drive", "Link Database Sheet", "QRIS URL", "Bank Accounts JSON", "Logo URL"
     ]);
   }
@@ -60,8 +63,8 @@ function getResetReqSheet() {
   if (!sheet) {
     sheet = ss.insertSheet("Request_Reset_Password");
     sheet.appendRow([
-      "ID Request", "Waktu Permohonan", "Username Input", "Email Input", 
-      "No HP Input", "Nama Toko DB", "Username DB", "Password DB", 
+      "ID Request", "Waktu Permohonan", "Username Input", "Email Input",
+      "No HP Input", "Nama Toko DB", "Username DB", "Status Keamanan",
       "Status Approval", "Catatan Dev"
     ]);
   }
@@ -71,8 +74,9 @@ function getResetReqSheet() {
 function getKredensialDevCurrent() {
   var props = PropertiesService.getScriptProperties();
   return {
-    user: props.getProperty("DEV_USER") || "dev",
-    pass: props.getProperty("DEV_PASS") || "123"
+    user: props.getProperty("DEV_USER") || "",
+    pass: props.getProperty("DEV_PASS") || "",
+    isConfigured: !!(props.getProperty("DEV_USER") && props.getProperty("DEV_PASS"))
   };
 }
 
@@ -83,9 +87,9 @@ function simpanKredensialDev(usernameBaru, passwordBaru) {
     }
     var props = PropertiesService.getScriptProperties();
     props.setProperty("DEV_USER", String(usernameBaru).trim());
-    props.setProperty("DEV_PASS", String(passwordBaru).trim());
-    return { status: "SUCCESS", pesan: "Username & Password Developer berhasil diperbarui!" };
-  } catch(err) {
+    props.setProperty("DEV_PASS", hashPassword(String(passwordBaru).trim()));
+    return { status: "SUCCESS", pesan: "Username & Password Developer berhasil diperbarui (terenkripsi SHA-256)!" };
+  } catch (err) {
     return { status: "FAILED", pesan: "Gagal memperbarui kredensial: " + err.toString() };
   }
 }
@@ -95,19 +99,31 @@ function prosesLogin(username, password) {
     if (!username || !password) {
       return { status: "FAILED", pesan: "Username dan Password wajib diisi!" };
     }
-    
+
     var cleanUser = String(username).trim();
     var cleanPass = String(password).trim();
 
     // 1. LOGIN DEVELOPER
     var devCreds = getKredensialDevCurrent();
-    if (cleanUser.toLowerCase() === devCreds.user.toLowerCase() && cleanPass === devCreds.pass) {
-      return { 
-        status: "SUCCESS", 
-        role: "DEVELOPER", 
-        nama: "Developer Utama", 
-        pesan: "Login Developer Berhasil!" 
-      };
+    if (!devCreds.isConfigured) {
+      Logger.log("PERINGATAN: DEV_USER / DEV_PASS belum dikonfigurasi. Jalankan setupDevCredentials('user', 'password_kuat') di Apps Script Editor.");
+    } else if (cleanUser.toLowerCase() === devCreds.user.toLowerCase()) {
+      var checkDev = verifyPassword(cleanPass, devCreds.pass);
+      if (checkDev.valid) {
+        // Auto-migrasi kredensial dev plaintext lama ke hash SHA-256
+        if (checkDev.needsRehash) {
+          PropertiesService.getScriptProperties().setProperty("DEV_PASS", hashPassword(cleanPass));
+        }
+        var devToken = createSessionToken({ role: "DEVELOPER", username: devCreds.user, dbId: "" });
+        return {
+          status: "SUCCESS",
+          role: "DEVELOPER",
+          nama: "Developer Utama",
+          username: devCreds.user,
+          sessionToken: devToken,
+          pesan: "Login Developer Berhasil!"
+        };
+      }
     }
 
     // 2. LOGIN ADMIN TOKO
@@ -119,12 +135,22 @@ function prosesLogin(username, password) {
     var data = sheet.getRange(2, 1, lastRow - 1, 14).getValues();
     var cleanUserLower = cleanUser.toLowerCase();
     var today = new Date();
-    
+
     for (var i = 0; i < data.length; i++) {
-      var dbUser = data[i][5] ? String(data[i][5]).trim() : ""; 
-      var dbPass = data[i][6] ? String(data[i][6]).trim() : "";
-      
-      if (dbUser.toLowerCase() === cleanUserLower && dbPass === cleanPass) {
+      var dbUser = data[i][5] ? String(data[i][5]).trim() : "";
+      var dbPassStored = data[i][6] ? String(data[i][6]).trim() : "";
+
+      if (dbUser.toLowerCase() === cleanUserLower) {
+        var checkAdmin = verifyPassword(cleanPass, dbPassStored);
+        if (!checkAdmin.valid) {
+          return { status: "FAILED", pesan: "Username atau Password salah!" };
+        }
+
+        // Auto-migrasi password lama (plaintext) ke SHA-256 + salt saat berhasil login
+        if (checkAdmin.needsRehash) {
+          sheet.getRange(i + 2, 7).setValue(hashPassword(cleanPass));
+        }
+
         var statusAkun = data[i][8] ? String(data[i][8]).trim() : "AKTIF";
         if (statusAkun.toUpperCase() === "NONAKTIF") {
           return { status: "FAILED", pesan: "Akun Anda telah dinonaktifkan oleh Developer!" };
@@ -135,9 +161,9 @@ function prosesLogin(username, password) {
 
         if (today > expDate) {
           var formattedExp = isNaN(expDate.getTime()) ? "-" : Utilities.formatDate(expDate, "ICT", "dd-MM-yyyy");
-          return { 
-            status: "FAILED", 
-            pesan: "Masa aktif akun telah berakhir pada " + formattedExp + ". Silakan perpanjang ke Developer!" 
+          return {
+            status: "FAILED",
+            pesan: "Masa aktif akun telah berakhir pada " + formattedExp + ". Silakan perpanjang ke Developer!"
           };
         }
 
@@ -145,7 +171,7 @@ function prosesLogin(username, password) {
 
         var formulaCell = sheet.getRange(i + 2, 11).getFormula();
         var dbLinkStr = formulaCell || (data[i][10] ? String(data[i][10]) : "");
-        
+
         var extractedDbId = "";
         var match = dbLinkStr.match(/\/d\/([a-zA-Z0-9-_]+)/);
         if (match && match[1]) {
@@ -159,6 +185,8 @@ function prosesLogin(username, password) {
         var rawLogo = data[i][13] || "";
         var logoUrl = typeof getDirectImageUrl === 'function' ? getDirectImageUrl(rawLogo) : rawLogo;
 
+        var adminToken = createSessionToken({ role: "ADMIN", username: dbUser, dbId: extractedDbId });
+
         return {
           status: "SUCCESS",
           role: "ADMIN",
@@ -171,6 +199,7 @@ function prosesLogin(username, password) {
           trialUntil: isNaN(expDate.getTime()) ? "-" : Utilities.formatDate(expDate, "ICT", "dd MMMM yyyy"),
           sisaHari: sisaHari,
           logoUrl: logoUrl,
+          sessionToken: adminToken,
           pesan: "Login Berhasil!"
         };
       }
@@ -185,6 +214,9 @@ function buatTokoBaru(namaToko, email, noWa, alamat, username, password) {
   try {
     if (!namaToko || !email || !noWa || !alamat || !username || !password) {
       return { status: "FAILED", pesan: "Semua kolom pendaftaran wajib diisi!" };
+    }
+    if (String(password).trim().length < 6) {
+      return { status: "FAILED", pesan: "Password minimal 6 karakter!" };
     }
 
     var sheet = getMasterSheet();
@@ -204,17 +236,17 @@ function buatTokoBaru(namaToko, email, noWa, alamat, username, password) {
 
     var rootFolders = DriveApp.getFoldersByName("KU-GADAI-APP");
     var rootFolder = rootFolders.hasNext() ? rootFolders.next() : DriveApp.createFolder("KU-GADAI-APP");
-    try { rootFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch(e) {}
+    try { rootFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
 
     var tokoFolder = rootFolder.createFolder(namaToko);
-    try { tokoFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch(e) {}
+    try { tokoFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
 
     var fileName = "db_" + namaToko.toLowerCase().replace(/[^a-z0-9]/g, '_');
     var dbSs = SpreadsheetApp.create(fileName);
     var dbFile = DriveApp.getFileById(dbSs.getId());
-    
+
     dbFile.moveTo(tokoFolder);
-    try { dbFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch(e) {}
+    try { dbFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
 
     var dbSheet = dbSs.getActiveSheet();
     dbSheet.setName("Data_Transaksi");
@@ -233,13 +265,16 @@ function buatTokoBaru(namaToko, email, noWa, alamat, username, password) {
     var folderLinkFormula = '=HYPERLINK("' + tokoFolder.getUrl() + '", "📁 Buka Folder Drive")';
     var dbLinkFormula = '=HYPERLINK("' + dbSs.getUrl() + '", "📊 Buka Database Sheet")';
 
+    var hashedPass = hashPassword(String(password).trim());
+
     sheet.appendRow([
-      today, namaToko, email, cleanWa, alamat, 
-      username, password, expiredDate, "TRIAL 10 HARI", 
+      today, namaToko, email, cleanWa, alamat,
+      username, hashedPass, expiredDate, "TRIAL 10 HARI",
       folderLinkFormula, dbLinkFormula
     ]);
 
-    kirimEmailKonfirmasi(namaToko, email, cleanWa, alamat, username, password, expiredDate, tokoFolder.getUrl(), dbSs.getUrl());
+    // Email konfirmasi TIDAK lagi menyertakan password plaintext
+    kirimEmailKonfirmasi(namaToko, email, cleanWa, alamat, username, expiredDate, tokoFolder.getUrl(), dbSs.getUrl());
 
     return {
       status: "SUCCESS",
@@ -250,7 +285,7 @@ function buatTokoBaru(namaToko, email, noWa, alamat, username, password) {
   }
 }
 
-function kirimEmailKonfirmasi(namaToko, targetEmail, noWa, alamat, username, password, expiredDate, folderUrl, dbUrl) {
+function kirimEmailKonfirmasi(namaToko, targetEmail, noWa, alamat, username, expiredDate, folderUrl, dbUrl) {
   var tz = getScriptTz();
   var tglDaftarStr = Utilities.formatDate(new Date(), tz, "dd MMMM yyyy HH:mm");
   var tglExpStr = Utilities.formatDate(new Date(expiredDate), tz, "dd MMMM yyyy");
@@ -279,7 +314,7 @@ function kirimEmailKonfirmasi(namaToko, targetEmail, noWa, alamat, username, pas
       '</div>';
   }
 
-  var htmlTemplate = 
+  var htmlTemplate =
     '<div style="font-family: \'Plus Jakarta Sans\', Helvetica, Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 16px; padding: 32px; border: 1px solid #1e293b; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">' +
       '<div style="text-align: center; margin-bottom: 25px; border-bottom: 1px solid #1e293b; padding-bottom: 20px;">' +
         '<div style="background: linear-gradient(135deg, #10b981, #06b6d4); display: inline-block; padding: 10px 22px; border-radius: 12px; font-weight: 800; font-size: 22px; color: white; letter-spacing: 1px;">KU-GADAI PRO</div>' +
@@ -302,7 +337,7 @@ function kirimEmailKonfirmasi(namaToko, targetEmail, noWa, alamat, username, pas
         '<h4 style="color: #10b981; margin-top: 0; margin-bottom: 14px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px dashed rgba(255,255,255,0.1); padding-bottom: 6px;">🔑 Akses Login & Masa Aktif</h4>' +
         '<table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #f8fafc;">' +
           '<tr><td style="padding: 5px 0; color: #94a3b8; width: 38%;">Username Login</td><td style="padding: 5px 0;"><code style="background: #0f172a; padding: 4px 8px; border-radius: 6px; color: #38bdf8; font-weight: bold;">' + username + '</code></td></tr>' +
-          '<tr><td style="padding: 5px 0; color: #94a3b8;">Password Login</td><td style="padding: 5px 0;"><code style="background: #0f172a; padding: 4px 8px; border-radius: 6px; color: #f43f5e; font-weight: bold;">' + password + '</code></td></tr>' +
+          '<tr><td style="padding: 5px 0; color: #94a3b8;">Password Login</td><td style="padding: 5px 0;"><span style="color: #94a3b8; font-style: italic;">(Terenkripsi &amp; sesuai yang Anda daftarkan)</span></td></tr>' +
           '<tr><td style="padding: 5px 0; color: #94a3b8;">Paket Berlangganan</td><td style="padding: 5px 0;"><b style="color: #f59e0b;">FREE TRIAL 10 HARI</b></td></tr>' +
           '<tr><td style="padding: 5px 0; color: #94a3b8;">Berlaku Sampai Hari</td><td style="padding: 5px 0;"><b style="color: #f59e0b;">' + tglExpStr + '</b></td></tr>' +
         '</table>' +
@@ -330,6 +365,18 @@ function kirimEmailKonfirmasi(namaToko, targetEmail, noWa, alamat, username, pas
   MailApp.sendEmail(sendObj);
 }
 
+/**
+ * Reset password aman: membuat password sementara baru, menyimpannya dalam bentuk
+ * hash SHA-256 ke Pendaftaran_Global, lalu mengirimkannya ke email terverifikasi.
+ */
+function resetDanKirimPasswordSementara(rowNum, namaToko, targetEmail, username) {
+  var sheet = getMasterSheet();
+  var tempPass = generateTempPassword(10);
+  sheet.getRange(rowNum, 7).setValue(hashPassword(tempPass));
+  kirimEmailPasswordDirect(namaToko, targetEmail, username, tempPass, true);
+  return tempPass;
+}
+
 function prosesLupaPassword(usernameInput, emailInput, phoneInput) {
   try {
     var uIn = String(usernameInput || "").trim().toLowerCase();
@@ -351,13 +398,12 @@ function prosesLupaPassword(usernameInput, emailInput, phoneInput) {
       var dbEmail    = data[i][2] ? String(data[i][2]).trim().toLowerCase() : "";
       var dbPhone    = formatNoHp62(data[i][3]);
       var dbUser     = data[i][5] ? String(data[i][5]).trim() : "";
-      var dbPass     = data[i][6] ? String(data[i][6]).trim() : "";
 
       if (uIn !== "" && dbUser.toLowerCase() === uIn && dbEmail === eIn && dbPhone === pIn) {
-        kirimEmailPasswordDirect(dbNamaToko, dbEmail, dbUser, dbPass);
+        resetDanKirimPasswordSementara(i + 2, dbNamaToko, dbEmail, dbUser);
         return {
           status: "SUCCESS_DIRECT",
-          pesan: "Data Anda terverifikasi cocok! Password dan Rincian Akun telah dikirimkan secara langsung ke email: " + dbEmail
+          pesan: "Data Anda terverifikasi cocok! Password sementara baru telah dikirimkan ke email: " + dbEmail + ". Segera ganti password setelah login."
         };
       }
     }
@@ -378,8 +424,7 @@ function prosesLupaPassword(usernameInput, emailInput, phoneInput) {
         status: "NEED_APPROVAL_OPTION",
         pesan: "Email dan Nomor HP terdaftar cocok, tetapi Username tidak sesuai atau Anda lupa Username. Silakan centang Opsi Approval ke Developer agar dapat diproses & dikonfirmasi oleh Developer.",
         matchedNamaToko: matchedRow[1] || "Toko Gadai",
-        matchedUser: matchedRow[5] || "",
-        matchedPass: matchedRow[6] || ""
+        matchedUser: matchedRow[5] || ""
       };
     }
 
@@ -406,7 +451,6 @@ function ajukanRequestResetPasswordDev(usernameInput, emailInput, phoneInput) {
     var dataM = sheetMaster.getRange(2, 1, lastRowM - 1, 11).getValues();
     var dbNamaToko = "Tidak Diketahui";
     var dbUserReal = "-";
-    var dbPassReal = "-";
 
     for (var i = 0; i < dataM.length; i++) {
       var dbE = dataM[i][2] ? String(dataM[i][2]).trim().toLowerCase() : "";
@@ -414,7 +458,6 @@ function ajukanRequestResetPasswordDev(usernameInput, emailInput, phoneInput) {
       if (dbE === eIn && dbP === pIn) {
         dbNamaToko = dataM[i][1] || "Toko Gadai";
         dbUserReal = dataM[i][5] || "";
-        dbPassReal = dataM[i][6] || "";
         break;
       }
     }
@@ -423,6 +466,7 @@ function ajukanRequestResetPasswordDev(usernameInput, emailInput, phoneInput) {
     var reqId = "REQ-PWD-" + Math.floor(100000 + Math.random() * 900000);
     var now = new Date();
 
+    // Tidak menyimpan password di tabel Request_Reset_Password
     sheetReq.appendRow([
       reqId,
       now,
@@ -431,14 +475,14 @@ function ajukanRequestResetPasswordDev(usernameInput, emailInput, phoneInput) {
       pIn,
       dbNamaToko,
       dbUserReal,
-      dbPassReal,
+      "RESET_PENDING",
       "MENUNGGU_APPROVAL",
       "Diajukan dari portal login"
     ]);
 
     var devCfg = getDevSettingsConfig();
     if (devCfg.emailDev) {
-      var htmlDev = 
+      var htmlDev =
         '<div style="font-family: Arial, sans-serif; padding: 20px; background: #0f172a; color: #f8fafc; border-radius: 12px;">' +
           '<h3 style="color: #f59e0b;">🔔 Permohonan Approval Reset Password Masuk</h3>' +
           '<p>Ada pendaftar mengajukan permohonan pemulihan akun/lupa user:</p>' +
@@ -450,7 +494,7 @@ function ajukanRequestResetPasswordDev(usernameInput, emailInput, phoneInput) {
             '<li><b>Email Pendaftar:</b> ' + eIn + '</li>' +
             '<li><b>No WA / HP Pendaftar:</b> ' + pIn + '</li>' +
           '</ul>' +
-          '<p>Silakan buka <b>Control Center Developer</b> pada tab <i>Request Lupa Password</i> untuk menyetujui atau menolak permohonan ini.</p>' +
+          '<p>Silakan buka <b>Control Center Developer</b> pada tab <i>Request Lupa Password</i> untuk menyetujui (sistem akan otomatis membuat password sementara baru) atau menolak permohonan ini.</p>' +
         '</div>';
 
       MailApp.sendEmail({
@@ -465,26 +509,32 @@ function ajukanRequestResetPasswordDev(usernameInput, emailInput, phoneInput) {
       pesan: "Permohonan Approval berhasil dikirim ke Control Center Developer & Email Developer. Developer akan memverifikasi dan mengonfirmasi ke Email / WhatsApp Anda!"
     };
 
-  } catch(err) {
+  } catch (err) {
     return { status: "FAILED", pesan: "Gagal kirim permohonan: " + err.toString() };
   }
 }
 
-function kirimEmailPasswordDirect(namaToko, targetEmail, username, password) {
+function kirimEmailPasswordDirect(namaToko, targetEmail, username, passwordSementara, isTemp) {
   var devCfg = getDevSettingsConfig();
-  var htmlBody = 
+  var labelPass = isTemp ? "Password Sementara" : "Password Login";
+  var catatanTambahan = isTemp
+    ? '<p style="color: #f59e0b; font-size: 12px; margin-top: 10px;">⚠️ Demi keamanan, segera ganti password sementara ini melalui menu <b>Pengaturan Toko</b> setelah Anda berhasil login.</p>'
+    : '';
+
+  var htmlBody =
     '<div style="font-family: \'Plus Jakarta Sans\', Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 16px; padding: 30px; border: 1px solid #1e293b;">' +
       '<div style="text-align: center; border-bottom: 1px solid #1e293b; padding-bottom: 15px; margin-bottom: 20px;">' +
         '<div style="background: linear-gradient(135deg, #10b981, #06b6d4); display: inline-block; padding: 8px 18px; border-radius: 10px; font-weight: 800; font-size: 18px; color: white;">KU-GADAI PRO</div>' +
-        '<h3 style="color: #38bdf8; margin-top: 10px;">Informasi Pemulihan Password & Akses Akun</h3>' +
+        '<h3 style="color: #38bdf8; margin-top: 10px;">Informasi Pemulihan Password &amp; Akses Akun</h3>' +
       '</div>' +
       '<div style="background: #1e293b; padding: 20px; border-radius: 12px; font-size: 13px; line-height: 1.6;">' +
         '<p>Halo Admin <b>' + namaToko + '</b>,</p>' +
-        '<p>Berikut adalah rincian kredensial akun login Anda yang terverifikasi resmi:</p>' +
+        '<p>Berikut adalah rincian kredensial akun login Anda yang telah direset:</p>' +
         '<table style="width: 100%; border-collapse: collapse; margin: 15px 0; background: #0f172a; padding: 12px; border-radius: 8px;">' +
           '<tr><td style="padding: 6px; color: #94a3b8;">Username Login</td><td style="padding: 6px;"><code style="color: #38bdf8; font-weight: bold;">' + username + '</code></td></tr>' +
-          '<tr><td style="padding: 6px; color: #94a3b8;">Password Login</td><td style="padding: 6px;"><code style="color: #f43f5e; font-weight: bold;">' + password + '</code></td></tr>' +
+          '<tr><td style="padding: 6px; color: #94a3b8;">' + labelPass + '</td><td style="padding: 6px;"><code style="color: #f43f5e; font-weight: bold;">' + passwordSementara + '</code></td></tr>' +
         '</table>' +
+        catatanTambahan +
         '<p>Gunakan kredensial di atas untuk masuk ke Dashboard Admin KU-GADAI Pro.</p>' +
       '</div>' +
       '<div style="text-align: center; margin-top: 20px; font-size: 11px; color: #64748b;">Developed by Ardinakadigital</div>' +
@@ -492,7 +542,7 @@ function kirimEmailPasswordDirect(namaToko, targetEmail, username, password) {
 
   var sendObj = {
     to: targetEmail,
-    subject: "🔑 [PEMULIHAN AKUN] Username & Password KU-GADAI Pro - " + namaToko,
+    subject: "🔑 [PEMULIHAN AKUN] Reset Password KU-GADAI Pro - " + namaToko,
     htmlBody: htmlBody
   };
 

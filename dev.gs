@@ -3,11 +3,32 @@
  * FILE          : dev.gs
  * MODULE        : Control Center Developer, Nota Digital, SaaS, & Approval Lupa Password
  * DEVELOPER     : ardinakadigital@gmail.com
+ * UPDATED       : Tahap 2 — Tambah setupDevCredentials() (run sekali di Editor),
+ *                 hapus ekspos password plaintext di getDaftarUserDev &
+ *                 getRequestApprovalDevList, reset password sementara saat
+ *                 approval, dan guard verifySessionToken(token, 'DEVELOPER')
  * ============================================================================
  */
 
-function getDaftarUserDev() {
+/**
+ * JALANKAN FUNGSI INI SEKALI dari Apps Script Editor untuk mengatur akun Developer pertama kali
+ * (tanpa hardcode password default di dalam kode!).
+ */
+function setupDevCredentials(usernameBaru, passwordBaru) {
+  if (!usernameBaru || !passwordBaru) {
+    Logger.log("Panggil contoh: setupDevCredentials('admin_dev', 'PasswordKuat#2026')");
+    return { status: "FAILED", pesan: "Username & Password wajib diisi!" };
+  }
+  var res = simpanKredensialDev(usernameBaru, passwordBaru);
+  Logger.log(JSON.stringify(res));
+  return res;
+}
+
+function getDaftarUserDev(sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "DEVELOPER");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var sheet = getMasterSheet();
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) return { status: "SUCCESS", users: [] };
@@ -27,6 +48,9 @@ function getDaftarUserDev() {
         sisaHari = Math.max(0, Math.ceil((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)));
       }
 
+      var rawPass = String(data[i][6] || "");
+      var isHashed = rawPass.indexOf("sha256$") === 0;
+
       listUser.push({
         rowNum: i + 2,
         tglDaftar: (tglDaftar && !isNaN(tglDaftar.getTime())) ? Utilities.formatDate(tglDaftar, "ICT", "dd-MM-yyyy") : "-",
@@ -35,7 +59,7 @@ function getDaftarUserDev() {
         noWa: data[i][3] || "",
         alamat: data[i][4] || "",
         username: String(data[i][5]),
-        password: String(data[i][6]),
+        password: isHashed ? "•••••••• (Terenkripsi)" : "•••••••• (Legacy)",
         expDate: (expDate && !isNaN(expDate.getTime())) ? Utilities.formatDate(expDate, "ICT", "yyyy-MM-dd") : "",
         expDateFormatted: (expDate && !isNaN(expDate.getTime())) ? Utilities.formatDate(expDate, "ICT", "dd MMMM yyyy") : "-",
         sisaHari: sisaHari,
@@ -49,24 +73,40 @@ function getDaftarUserDev() {
   }
 }
 
-function getDevSettings() {
+function getDevSettings(sessionToken) {
+  var auth = verifySessionToken(sessionToken, "DEVELOPER");
+  if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
   return getDevSettingsConfig();
 }
 
-function simpanDevSettings(emailDev, phoneDev, ccEmails, showContact) {
+function simpanDevSettings(emailDev, phoneDev, ccEmails, showContact, sessionToken) {
+  var auth = verifySessionToken(sessionToken, "DEVELOPER");
+  if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
   return simpanDevSettingsConfig(emailDev, phoneDev, ccEmails, showContact);
 }
 
-function ubahKredensialDev(usernameBaru, passwordBaru) {
+function ubahKredensialDev(usernameBaru, passwordBaru, sessionToken) {
+  var auth = verifySessionToken(sessionToken, "DEVELOPER");
+  if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
   return simpanKredensialDev(usernameBaru, passwordBaru);
 }
 
-function getKredensialDev() {
-  return getKredensialDevCurrent();
+function getKredensialDev(sessionToken) {
+  var auth = verifySessionToken(sessionToken, "DEVELOPER");
+  if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+  var creds = getKredensialDevCurrent();
+  return {
+    user: creds.user,
+    pass: creds.isConfigured ? "••••••••" : "",
+    isConfigured: creds.isConfigured
+  };
 }
 
-function ubahStatusUser(usernameTarget, statusBaru) {
+function ubahStatusUser(usernameTarget, statusBaru, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "DEVELOPER");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var sheet = getMasterSheet();
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) return { status: "FAILED", pesan: "Username tidak ditemukan!" };
@@ -87,8 +127,11 @@ function ubahStatusUser(usernameTarget, statusBaru) {
   }
 }
 
-function ubahJangkaWaktuUserDev(usernameTarget, tanggalBaruStr, kirimEmail) {
+function ubahJangkaWaktuUserDev(usernameTarget, tanggalBaruStr, kirimEmail, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "DEVELOPER");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var sheet = getMasterSheet();
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) return { status: "FAILED", pesan: "Username tidak ditemukan!" };
@@ -103,7 +146,7 @@ function ubahJangkaWaktuUserDev(usernameTarget, tanggalBaruStr, kirimEmail) {
       if (dbUser === cleanTarget) {
         var rowNum = i + 2;
         var oldExpDate = data[i][7] ? new Date(data[i][7]) : new Date();
-        
+
         sheet.getRange(rowNum, 8).setValue(newDateObj);
 
         var namaToko = data[i][1] || "Toko Gadai";
@@ -117,9 +160,9 @@ function ubahJangkaWaktuUserDev(usernameTarget, tanggalBaruStr, kirimEmail) {
           statusEmail = " & Email Konfirmasi Terkirim!";
         }
 
-        return { 
-          status: "SUCCESS", 
-          pesan: "Masa aktif " + usernameTarget + " diperbarui s/d " + newExpStr + statusEmail 
+        return {
+          status: "SUCCESS",
+          pesan: "Masa aktif " + usernameTarget + " diperbarui s/d " + newExpStr + statusEmail
         };
       }
     }
@@ -130,10 +173,13 @@ function ubahJangkaWaktuUserDev(usernameTarget, tanggalBaruStr, kirimEmail) {
 }
 
 // ============================================================================
-// MODUL BACKEND TAMBAHAN: APPROVAL REQUEST LUPA PASSWORD / USER
+// MODUL APPROVAL REQUEST LUPA PASSWORD / USER
 // ============================================================================
-function getRequestApprovalDevList() {
+function getRequestApprovalDevList(sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "DEVELOPER");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var sheet = getResetReqSheet();
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) return { status: "SUCCESS", requests: [] };
@@ -152,7 +198,7 @@ function getRequestApprovalDevList() {
         phoneInput: data[i][4] || "",
         namaTokoDb: data[i][5] || "",
         userDb: data[i][6] || "",
-        passDb: data[i][7] || "",
+        passDb: "•••••••• (Akan direset)",
         status: data[i][8] || "MENUNGGU_APPROVAL",
         catatan: data[i][9] || ""
       });
@@ -164,8 +210,11 @@ function getRequestApprovalDevList() {
   }
 }
 
-function eksekusiApprovalDev(idReq, statusApproval) {
+function eksekusiApprovalDev(idReq, statusApproval, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "DEVELOPER");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var sheet = getResetReqSheet();
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) return { status: "FAILED", pesan: "Data request tidak ditemukan!" };
@@ -179,15 +228,32 @@ function eksekusiApprovalDev(idReq, statusApproval) {
         var targetEmail = data[i][3];
         var namaToko = data[i][5];
         var userDb = data[i][6];
-        var passDb = data[i][7];
 
-        if (statusApproval === "DISETUJUI" && targetEmail) {
-          kirimEmailPasswordDirect(namaToko, targetEmail, userDb, passDb);
+        if (statusApproval === "DISETUJUI" && targetEmail && userDb) {
+          // Cari baris toko di Pendaftaran_Global lalu reset ke password sementara ter-hash
+          var masterSheet = getMasterSheet();
+          var lastRowM = masterSheet.getLastRow();
+          var resetDone = false;
+          if (lastRowM > 1) {
+            var usersM = masterSheet.getRange(2, 6, lastRowM - 1, 1).getValues();
+            for (var m = 0; m < usersM.length; m++) {
+              if (String(usersM[m][0]).trim().toLowerCase() === String(userDb).trim().toLowerCase()) {
+                resetDanKirimPasswordSementara(m + 2, namaToko, targetEmail, userDb);
+                resetDone = true;
+                break;
+              }
+            }
+          }
+          if (!resetDone) {
+            return { status: "FAILED", pesan: "Request diperbarui, tetapi akun " + userDb + " tidak ditemukan di Master!" };
+          }
+          sheet.getRange(rowNum, 8).setValue("RESET_SENT");
         }
 
         return {
           status: "SUCCESS",
-          pesan: "Request " + idReq + " berhasil diubah statusnya menjadi " + statusApproval + (statusApproval === "DISETUJUI" ? " & Password telah dikirim via email." : "")
+          pesan: "Request " + idReq + " berhasil diubah statusnya menjadi " + statusApproval +
+            (statusApproval === "DISETUJUI" ? " & Password sementara baru telah dikirim via email." : "")
         };
       }
     }
@@ -208,7 +274,7 @@ function kirimEmailPerpanjanganSubskripsi(namaToko, targetEmail, username, tglLa
       '</div>';
   }
 
-  var htmlBody = 
+  var htmlBody =
     '<div style="font-family: \'Plus Jakarta Sans\', Helvetica, Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 16px; padding: 32px; border: 1px solid #1e293b; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">' +
       '<div style="text-align: center; margin-bottom: 22px; border-bottom: 1px solid #1e293b; padding-bottom: 16px;">' +
         '<div style="background: linear-gradient(135deg, #10b981, #06b6d4); display: inline-block; padding: 8px 18px; border-radius: 10px; font-weight: 800; font-size: 18px; color: white;">KU-GADAI PRO</div>' +
@@ -264,8 +330,8 @@ function getRiwayatSheetDev() {
   if (!sheet) {
     sheet = ss.insertSheet("Riwayat_Email_Dev");
     sheet.appendRow([
-      "Waktu Kirim", "Nama Toko", "Email Penerima", "No. Nota", 
-      "Jenis Transaksi", "Subjek Email", "Total Tagihan (Rp)", 
+      "Waktu Kirim", "Nama Toko", "Email Penerima", "No. Nota",
+      "Jenis Transaksi", "Subjek Email", "Total Tagihan (Rp)",
       "Dibayar (Rp)", "Sisa Tagihan (Rp)", "Status Nota", "Tipe Pesan"
     ]);
   }
@@ -276,7 +342,7 @@ function getNomorNotaOtomatisDev(isDp) {
   try {
     var sheet = getRiwayatSheetDev();
     var lastRow = sheet.getLastRow();
-    
+
     var maxSeq = 0;
     var maxDigitsLen = 4;
 
@@ -287,7 +353,7 @@ function getNomorNotaOtomatisDev(isDp) {
         if (val && val.indexOf("KG/") === 0) {
           var parts = val.split("/");
           var lastPart = parts[parts.length - 1];
-          
+
           var seqStr = "";
           if (lastPart.length > 2 && !isNaN(lastPart)) {
             seqStr = lastPart.substring(2);
@@ -295,7 +361,7 @@ function getNomorNotaOtomatisDev(isDp) {
             var matchDigits = val.match(/\d+$/);
             if (matchDigits) seqStr = matchDigits[0];
           }
-          
+
           var num = parseInt(seqStr, 10);
           if (!isNaN(num) && num > maxSeq) {
             maxSeq = num;
@@ -308,21 +374,21 @@ function getNomorNotaOtomatisDev(isDp) {
     }
 
     var nextSeqNum = maxSeq > 0 ? (maxSeq + 1) : 1;
-    
+
     var today = new Date();
     var bulanAngka = today.getMonth() + 1;
     var romawi = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
     var bulanRomawi = romawi[bulanAngka - 1] || "I";
-    
+
     var yearTwoDigits = Utilities.formatDate(today, "ICT", "yy");
-    
+
     var sequencePadded = String(nextSeqNum);
     while (sequencePadded.length < maxDigitsLen) {
       sequencePadded = "0" + sequencePadded;
     }
-    
+
     var tipeCode = isDp ? "DP" : "LN";
-    
+
     var generatedNo = "KG/" + tipeCode + "/" + bulanRomawi + "/" + yearTwoDigits + sequencePadded;
     return { status: "SUCCESS", noNota: generatedNo, nextSeq: sequencePadded };
   } catch (err) {
@@ -334,7 +400,7 @@ function catatRiwayatEmailDev(info) {
   try {
     var sheet = getRiwayatSheetDev();
     var nowStr = Utilities.formatDate(new Date(), "ICT", "dd-MM-yyyy HH:mm:ss");
-    
+
     sheet.appendRow([
       nowStr,
       info.namaToko || "-",
@@ -348,13 +414,16 @@ function catatRiwayatEmailDev(info) {
       info.status || "-",
       info.tipePesan || "NOTA_DIGITAL"
     ]);
-  } catch(e) {
+  } catch (e) {
     Logger.log("Gagal catat riwayat email dev: " + e.toString());
   }
 }
 
-function getRiwayatEmailDev() {
+function getRiwayatEmailDev(sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "DEVELOPER");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var sheet = getRiwayatSheetDev();
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) return { status: "SUCCESS", logs: [] };
@@ -379,13 +448,16 @@ function getRiwayatEmailDev() {
     }
 
     return { status: "SUCCESS", logs: logs };
-  } catch(err) {
+  } catch (err) {
     return { status: "FAILED", pesan: err.toString() };
   }
 }
 
-function kirimNotaDigitalSaasDev(payload) {
+function kirimNotaDigitalSaasDev(payload, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "DEVELOPER");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     if (!payload || !payload.targetEmail || !payload.subjek) {
       return { status: "FAILED", pesan: "Target email dan subjek wajib diisi!" };
     }
@@ -416,15 +488,15 @@ function kirimNotaDigitalSaasDev(payload) {
       subBiayaHtml = '<tr><td colspan="2" style="padding: 8px; text-align: center; color: #94a3b8;">Tidak ada rincian sub-biaya.</td></tr>';
     }
 
-    var dibayar = (payload.dibayar !== undefined && payload.dibayar !== null && payload.dibayar !== '') 
-                ? Number(payload.dibayar) 
+    var dibayar = (payload.dibayar !== undefined && payload.dibayar !== null && payload.dibayar !== '')
+                ? Number(payload.dibayar)
                 : totalTagihan;
     var sisaTagihan = Math.max(0, totalTagihan - dibayar);
     var isDp = sisaTagihan > 0;
     var statusText = isDp ? "DP / BELUM LUNAS" : "VERIFIED / LUNAS";
     var statusColor = isDp ? "#f59e0b" : "#10b981";
 
-    var htmlBody = 
+    var htmlBody =
       '<div style="font-family: \'Plus Jakarta Sans\', Helvetica, Arial, sans-serif; max-width: 650px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 16px; padding: 32px; border: 1px solid #1e293b; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">' +
         '<div style="text-align: center; margin-bottom: 22px; border-bottom: 1px solid #1e293b; padding-bottom: 16px;">' +
           '<div style="background: linear-gradient(135deg, #10b981, #06b6d4); display: inline-block; padding: 8px 20px; border-radius: 10px; font-weight: 800; font-size: 20px; color: white;">KU-GADAI PRO</div>' +
@@ -489,7 +561,7 @@ function kirimNotaDigitalSaasDev(payload) {
         var bytes = Utilities.base64Decode(splitData[1]);
         var imageBlob = Utilities.newBlob(bytes, contentType, "Nota_Digital_Gadai_" + (payload.noNota || "Kwitansi") + ".png");
         sendObj.attachments = [imageBlob];
-      } catch(eImage) {
+      } catch (eImage) {
         Logger.log("Gagal memproses attachment gambar: " + eImage.toString());
       }
     }
@@ -516,8 +588,11 @@ function kirimNotaDigitalSaasDev(payload) {
   }
 }
 
-function hapusUserPermanen(usernameTarget) {
+function hapusUserPermanen(usernameTarget, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "DEVELOPER");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     var sheet = getMasterSheet();
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) return { status: "FAILED", pesan: "Username tidak ditemukan!" };
@@ -536,19 +611,19 @@ function hapusUserPermanen(usernameTarget) {
 
         var matchDb = dbFormula.match(/\/d\/([a-zA-Z0-9-_]+)/);
         if (matchDb && matchDb[1]) {
-          try { DriveApp.getFileById(matchDb[1]).setTrashed(true); } catch(e){}
+          try { DriveApp.getFileById(matchDb[1]).setTrashed(true); } catch (e) {}
         }
 
         var matchFolder = folderFormula.match(/\/folders\/([a-zA-Z0-9-_]+)/);
         if (matchFolder && matchFolder[1]) {
-          try { DriveApp.getFolderById(matchFolder[1]).setTrashed(true); } catch(e){}
+          try { DriveApp.getFolderById(matchFolder[1]).setTrashed(true); } catch (e) {}
         }
 
         sheet.deleteRow(rowNum);
 
-        return { 
-          status: "SUCCESS", 
-          pesan: "Akun " + usernameTarget + " beserta Folder Drive & Spreadsheet Database berhasil dihapus permanen!" 
+        return {
+          status: "SUCCESS",
+          pesan: "Akun " + usernameTarget + " beserta Folder Drive & Spreadsheet Database berhasil dihapus permanen!"
         };
       }
     }
@@ -558,8 +633,11 @@ function hapusUserPermanen(usernameTarget) {
   }
 }
 
-function kirimPesanEmailUserDev(targetEmail, subjek, isiPesan) {
+function kirimPesanEmailUserDev(targetEmail, subjek, isiPesan, sessionToken) {
   try {
+    var auth = verifySessionToken(sessionToken, "DEVELOPER");
+    if (!auth.ok) return { status: "FAILED", pesan: auth.pesan };
+
     if (!targetEmail || !subjek || !isiPesan) {
       return { status: "FAILED", pesan: "Email penerima, Subjek, dan Isi Pesan wajib diisi!" };
     }
@@ -574,7 +652,7 @@ function kirimPesanEmailUserDev(targetEmail, subjek, isiPesan) {
         '</div>';
     }
 
-    var htmlBody = 
+    var htmlBody =
       '<div style="font-family: \'Plus Jakarta Sans\', Helvetica, Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 16px; padding: 32px; border: 1px solid #1e293b; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">' +
         '<div style="text-align: center; margin-bottom: 22px; border-bottom: 1px solid #1e293b; padding-bottom: 16px;">' +
           '<div style="background: linear-gradient(135deg, #10b981, #06b6d4); display: inline-block; padding: 8px 18px; border-radius: 10px; font-weight: 800; font-size: 18px; color: white;">KU-GADAI PRO</div>' +
