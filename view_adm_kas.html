@@ -1,0 +1,61 @@
+<!--
+============================================================================
+FILE          : view_adm_kas.html
+MODULE        : Form Input Kas Operasional Toko (Manual)
+DEVELOPER     : ardinakadigital@gmail.com
+============================================================================
+-->
+<div id="sub-kas" class="tab-content">
+  <div class="card-box" style="max-width: 600px; margin: 0 auto;">
+    <h2><i class="fa-solid fa-wallet"></i> Catat Kas Operasional Toko (Manual)</h2>
+    <p style="font-size:12px; color:var(--text-muted); margin-bottom:15px;">Pencatatan pengeluaran harian, biaya operasional, listrik, sewa, atau pendapatan di luar transaksi gadai.</p>
+    
+    <div class="form-group-a">
+      <label>Jenis Transaksi Kas</label>
+      <select id="kJenis" class="form-control-a">
+        <option value="KELUAR" selected>KAS KELUAR (Biaya Operasional / Gaji / Sewa / Listrik)</option>
+        <option value="MASUK">KAS MASUK (Pendapatan Lain / Non-Gadai)</option>
+      </select>
+    </div>
+    <div class="form-group-a">
+      <label>Keterangan Transaksi</label>
+      <input type="text" id="kKet" class="form-control-a" placeholder="Contoh: Bayar Listrik Toko / Beli Alat Tulis">
+    </div>
+    <div class="form-group-a">
+      <label>Nominal (Rp)</label>
+      <input type="text" id="kJml" class="form-control-a" placeholder="Rp 0" oninput="formatCurrencyInput(this)">
+    </div>
+
+    <button onclick="simpanKasOps()" style="width:100%; margin-top:15px; padding:12px; font-size:14px; background:#0284c7; border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer;">
+      <i class="fa-solid fa-floppy-disk"></i> CATAT JURNAL KAS
+    </button>
+  </div>
+</div>
+
+<script>
+  function simpanKasOps() {
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    const jenis = document.getElementById('kJenis').value;
+    const ket = document.getElementById('kKet').value.trim();
+    const jml = document.getElementById('kJml').value;
+
+    if (!ket || parseNominal(jml) <= 0) {
+      if (typeof showToast === 'function') showToast('Lengkapi keterangan dan nominal transaksi kas!', 'error');
+      return;
+    }
+
+    if (typeof showToast === 'function') showToast('⏳ Mencatat jurnal kas...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === 'SUCCESS') {
+          if (typeof showToast === 'function') showToast(res.pesan, 'success');
+          document.getElementById('kKet').value = '';
+          document.getElementById('kJml').value = '';
+          if (typeof muatSaldoRealtimeInput === 'function') muatSaldoRealtimeInput();
+        } else {
+          if (typeof showToast === 'function') showToast(res ? res.pesan : 'Gagal menyimpan', 'error');
+        }
+      })
+      .simpanKasOperasional(dbId, jenis, ket, jml);
+  }
+</script>

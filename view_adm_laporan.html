@@ -1,0 +1,197 @@
+<!--
+============================================================================
+FILE          : view_adm_laporan.html
+MODULE        : Dashboard Keuangan Internal & Laba Rugi Terintegrasi (Terpisah)
+DEVELOPER     : ardinakadigital@gmail.com
+============================================================================
+-->
+<div id="sub-laporan" class="tab-content">
+
+  <!-- PANEL FILTER PERIODE TANGGAL DASHBOARD -->
+  <div class="card-box" style="margin-bottom:20px; padding:16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div>
+        <h3 style="font-size:15px; margin:0; color:var(--primary); font-weight:bold;">
+          <i class="fa-solid fa-chart-line"></i> Ringkasan Laporan Keuangan Real-Time
+        </h3>
+        <small id="lblPeriodeAktif" style="color:var(--text-muted, #94a3b8);">Periode: Bulan Ini</small>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <select id="dashFilterType" class="form-control-a" style="width:auto; padding:6px 12px; font-size:12px;" onchange="toggleDashCustomDate(this.value); muatLaporanKeuangan();">
+          <option value="BULAN_INI" selected>Bulan Ini</option>
+          <option value="HARI_INI">Hari Ini</option>
+          <option value="MINGGU_INI">Minggu Ini</option>
+          <option value="TAHUN_INI">Tahun Ini</option>
+          <option value="CUSTOM">Custom Tanggal</option>
+        </select>
+
+        <input type="date" id="dashTglAwal" class="form-control-a box-dash-custom" style="display:none; width:auto; padding:5px; font-size:12px;" onchange="muatLaporanKeuangan()">
+        <input type="date" id="dashTglAkhir" class="form-control-a box-dash-custom" style="display:none; width:auto; padding:5px; font-size:12px;" onchange="muatLaporanKeuangan()">
+      </div>
+    </div>
+  </div>
+
+  <!-- STATUS VERIFIKASI BALANCE JURNAL DEBET KREDIT -->
+  <div id="boxBalanceStatus" style="padding:12px 16px; border-radius:10px; margin-bottom:15px; display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:bold; background:rgba(16, 185, 129, 0.1); border:1px solid var(--primary, #10b981); color:var(--primary, #10b981);">
+    <span><i class="fa-solid fa-scale-balanced"></i> Status Balance Jurnal Umum: <span id="lblStatusBalance">BALANCE OK</span></span>
+    <span>Total Debet: <span id="lblTotalDebet">Rp 0</span> | Total Kredit: <span id="lblTotalKredit">Rp 0</span></span>
+  </div>
+
+  <!-- ROW 1: METRICS AKTIVITAS PINJAMAN & MODAL -->
+  <div class="stats-grid">
+    <div class="stat-card"><h3>Penyaluran Pinjaman Baru</h3><p id="lPenyaluran" style="color:var(--text-main);">Rp 0</p></div>
+    <div class="stat-card"><h3>Piutang Gadai Aktif</h3><p id="lPiutang" style="color:#38bdf8;">Rp 0</p></div>
+    <div class="stat-card"><h3>Kas Masuk Pelunasan Pokok</h3><p id="lPelunasan" style="color:var(--primary);">Rp 0</p></div>
+    <div class="stat-card"><h3>Suntikan Modal Disetor</h3><p id="lKasModal" style="color:#0284c7;">Rp 0</p></div>
+  </div>
+
+  <!-- ROW 2: METRICS PENDAPATAN OPERASIONAL TERPISAH -->
+  <div class="stats-grid" style="margin-top:15px;">
+    <div class="stat-card"><h3>Pendapatan Bunga Gadai</h3><p id="lBunga" style="color:var(--primary);">Rp 0</p></div>
+    <div class="stat-card"><h3>Pendapatan Admin Pinjaman</h3><p id="lAdmin" style="color:var(--primary);">Rp 0</p></div>
+    <div class="stat-card"><h3>Pendapatan Adendum & Perpanjang</h3><p id="lAdendumPerpanjang" style="color:var(--primary);">Rp 0</p></div>
+    <div class="stat-card"><h3>Kas Masuk Lain-Lain</h3><p id="lKasLain" style="color:#38bdf8;">Rp 0</p></div>
+  </div>
+
+  <!-- ROW 3: METRICS BEBAN OPERASIONAL TOKO -->
+  <div class="stats-grid" style="margin-top:15px;">
+    <div class="stat-card"><h3>Beban Operasional Toko</h3><p id="lKasKeluar" style="color:#ef4444;">Rp 0</p></div>
+    <div class="stat-card"><h3>Beban Bagi Hasil / Bank</h3><p id="lBebanBagiHasil" style="color:#ef4444;">Rp 0</p></div>
+    <div class="stat-card"><h3>Total Pendapatan Operasional</h3><p id="lTotalPendapatanOps" style="color:var(--primary); font-weight:bold;">Rp 0</p></div>
+    <div class="stat-card"><h3>Total Beban Operasional</h3><p id="lTotalBebanOps" style="color:#ef4444; font-weight:bold;">Rp 0</p></div>
+  </div>
+
+  <!-- HIGHLIGHT LABA BERSIH & ARUS KAS -->
+  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:15px; margin-top:15px; margin-bottom:20px;">
+    <div class="stat-card" style="background: var(--bg-inner, #0f172a); border-color:var(--primary, #10b981);">
+      <h3 style="color:var(--primary, #10b981);">Laba Bersih Operasional (Net Profit)</h3>
+      <p id="lLabaBersih" style="color:var(--primary, #10b981); font-size:22px; font-weight:bold;">Rp 0</p>
+      <small style="color:var(--text-muted, #94a3b8); font-size:10px;">(Total Pendapatan - Total Beban)</small>
+    </div>
+
+    <div class="stat-card" style="background: var(--bg-inner, #0f172a); border-color:#38bdf8;">
+      <h3 style="color:#38bdf8;">Mutasi Kas Bersih Periode Ini</h3>
+      <p id="lMutasiKas" style="color:#38bdf8; font-size:22px; font-weight:bold;">Rp 0</p>
+      <small style="color:var(--text-muted, #94a3b8); font-size:10px;">(Arus Kas Operasional + Arus Kas Pendanaan)</small>
+    </div>
+
+    <!-- CARD UTAMA ACUAN SALDO AKHIR KAS REAL-TIME -->
+    <div class="stat-card" style="background: var(--card-highlight, #1e293b); border-color:var(--border-accent, #0284c7);">
+      <h3 style="color:#f59e0b;">Saldo Akhir Kas Real-Time</h3>
+      <p id="lKasBersih" style="color:#f59e0b; font-size:22px; font-weight:bold;">Rp 0</p>
+      <small id="lblSaldoAwalKas" style="color:var(--text-muted, #94a3b8); font-size:10px;">Saldo Awal: Rp 0</small>
+    </div>
+  </div>
+
+  <!-- TABEL JURNAL DEBET KREDIT DOUBLE-ENTRY -->
+  <div class="card-box">
+    <h2><i class="fa-solid fa-receipt"></i> Jurnal Umum Berpasangan (Debet & Kredit)</h2>
+    <div style="overflow-x:auto;">
+      <table class="table-gadai">
+        <thead>
+          <tr>
+            <th>ID Jurnal</th>
+            <th>Tanggal</th>
+            <th>Posisi Akun Debet / Kredit</th>
+            <th>Keterangan Transaksi</th>
+            <th style="text-align:right; color:#10b981;">Debet (Rp)</th>
+            <th style="text-align:right; color:#ef4444;">Kredit (Rp)</th>
+          </tr>
+        </thead>
+        <tbody id="jurnalTable">
+          <tr><td colspan="6">⏳ Memuat jurnal keuangan berpasangan...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  function toggleDashCustomDate(val) {
+    const boxs = document.querySelectorAll('.box-dash-custom');
+    boxs.forEach(b => {
+      b.style.display = (val === 'CUSTOM') ? 'inline-block' : 'none';
+    });
+  }
+
+  function muatLaporanKeuangan() {
+    const dbId = (typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId');
+    if (!dbId) return;
+
+    const filterType = document.getElementById('dashFilterType').value;
+    const tglAwal = document.getElementById('dashTglAwal').value;
+    const tglAkhir = document.getElementById('dashTglAkhir').value;
+
+    if (filterType === 'CUSTOM' && (!tglAwal || !tglAkhir)) return;
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === 'SUCCESS') {
+          const l = res.laporan || {};
+          document.getElementById('lblPeriodeAktif').innerText = 'Periode: ' + (res.periodeLabel || '-');
+
+          // Indikator Balance Check
+          const isBal = l.isBalance;
+          const boxBal = document.getElementById('boxBalanceStatus');
+          boxBal.style.background = isBal ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)';
+          boxBal.style.borderColor = isBal ? 'var(--primary, #10b981)' : '#ef4444';
+          boxBal.style.color = isBal ? 'var(--primary, #10b981)' : '#ef4444';
+
+          document.getElementById('lblStatusBalance').innerText = isBal ? 'BALANCE OK' : 'UNBALANCED!';
+          document.getElementById('lblTotalDebet').innerText = 'Rp ' + (l.totalDebetAkumulasi || l.totalDebetPeriode || 0).toLocaleString('id-ID');
+          document.getElementById('lblTotalKredit').innerText = 'Rp ' + (l.totalKreditAkumulasi || l.totalKreditPeriode || 0).toLocaleString('id-ID');
+
+          // Metrics Aktivitas Pinjaman & Modal
+          document.getElementById('lPenyaluran').innerText = 'Rp ' + (l.totalPenyaluranPeriode || 0).toLocaleString('id-ID');
+          document.getElementById('lPiutang').innerText = 'Rp ' + (l.totalPiutangBerjalan || 0).toLocaleString('id-ID');
+          document.getElementById('lPelunasan').innerText = 'Rp ' + (l.totalPelunasanPokok || 0).toLocaleString('id-ID');
+          document.getElementById('lKasModal').innerText = 'Rp ' + (l.totalKasMasukModal || 0).toLocaleString('id-ID');
+
+          // Metrics Pendapatan Terpisah
+          document.getElementById('lBunga').innerText = 'Rp ' + (l.totalPendapatanBunga || 0).toLocaleString('id-ID');
+          document.getElementById('lAdmin').innerText = 'Rp ' + (l.totalPendapatanAdmin || 0).toLocaleString('id-ID');
+          
+          const adendumDanPerpanjang = (l.totalPendapatanAdendum || 0) + (l.totalKasPerpanjangan || 0);
+          document.getElementById('lAdendumPerpanjang').innerText = 'Rp ' + adendumDanPerpanjang.toLocaleString('id-ID');
+          document.getElementById('lKasLain').innerText = 'Rp ' + (l.totalKasMasukLain || 0).toLocaleString('id-ID');
+
+          // Metrics Beban & Total Operasional
+          document.getElementById('lKasKeluar').innerText = 'Rp ' + (l.totalKasKeluarOps || 0).toLocaleString('id-ID');
+          document.getElementById('lBebanBagiHasil').innerText = 'Rp ' + (l.totalBebanBungaInvestorBank || 0).toLocaleString('id-ID');
+          document.getElementById('lTotalPendapatanOps').innerText = 'Rp ' + (l.totalPendapatanOperasional || 0).toLocaleString('id-ID');
+          document.getElementById('lTotalBebanOps').innerText = 'Rp ' + (l.totalBebanOperasional || 0).toLocaleString('id-ID');
+
+          // Highlight Financials
+          document.getElementById('lLabaBersih').innerText = 'Rp ' + (l.labaBersihOperasional || 0).toLocaleString('id-ID');
+          document.getElementById('lMutasiKas').innerText = 'Rp ' + (l.kenaikanPenurunanKas || 0).toLocaleString('id-ID');
+          document.getElementById('lKasBersih').innerText = 'Rp ' + (l.saldoAkhirKas || 0).toLocaleString('id-ID');
+          document.getElementById('lblSaldoAwalKas').innerText = 'Saldo Awal: Rp ' + (l.saldoAwalKas || 0).toLocaleString('id-ID');
+
+          // Tabel Jurnal Double-Entry
+          const tbody = document.getElementById('jurnalTable');
+          tbody.innerHTML = '';
+          if (res.jurnal && res.jurnal.length > 0) {
+            res.jurnal.forEach(j => {
+              tbody.innerHTML += `
+                <tr>
+                  <td><b>${j.idJurnal}</b></td>
+                  <td>${j.tglStr}</td>
+                  <td>
+                    <span style="color:#10b981; font-weight:bold;">(D) ${j.akunDebet}</span><br>
+                    <span style="color:#ef4444; font-weight:bold;">(K) ${j.akunKredit}</span>
+                  </td>
+                  <td>${j.keterangan}</td>
+                  <td style="text-align:right; font-weight:bold; color:#10b981;">Rp ${Number(j.debetVal || j.jumlah).toLocaleString('id-ID')}</td>
+                  <td style="text-align:right; font-weight:bold; color:#ef4444;">Rp ${Number(j.kreditVal || j.jumlah).toLocaleString('id-ID')}</td>
+                </tr>
+              `;
+            });
+          } else {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted);">Belum ada jurnal transaksi pada periode ini.</td></tr>';
+          }
+        }
+      })
+      .getLaporanKeuanganAkuntabel(dbId, filterType, tglAwal, tglAkhir);
+  }
+</script>

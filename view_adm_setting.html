@@ -1,0 +1,594 @@
+<!--
+============================================================================
+FILE          : view_adm_setting.html
+MODULE        : Sub-Menu Pengaturan Toko (Dropdown Update), Logo Square, Direct QRIS & Bank
+DEVELOPER     : ardinakadigital@gmail.com
+============================================================================
+-->
+<style>
+  .box-current-info { background: var(--bg-inner); padding: 16px; border-radius: 12px; border: 1px solid var(--border-accent); margin-bottom: 18px; font-size: 12px; }
+  .box-current-info h4 { color: var(--primary); font-size: 13px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px dashed var(--border-color); padding-bottom: 6px; }
+  .info-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border-color); font-size: 12px; }
+  .info-item:last-child { border-bottom: none; }
+
+  /* STYLE PREVIEW LOGO SQUARE & ZOOM MODAL */
+  .logo-preview-container {
+    text-align: center;
+    background: var(--bg-inner);
+    padding: 15px;
+    border-radius: 12px;
+    border: 1px dashed var(--primary);
+    margin-bottom: 15px;
+    position: relative;
+  }
+  .logo-preview-img {
+    width: 120px;
+    height: 120px;
+    border-radius: 16px;
+    border: 3px solid var(--primary);
+    object-fit: cover;
+    background: white;
+    padding: 4px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .logo-preview-img:hover {
+    transform: scale(1.05);
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4);
+  }
+
+  /* STYLE PREVIEW QRIS */
+  .qris-preview-container {
+    text-align: center;
+    background: var(--bg-inner);
+    padding: 15px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    margin-bottom: 15px;
+    position: relative;
+  }
+  .qris-preview-img {
+    width: 180px;
+    height: 180px;
+    border-radius: 12px;
+    border: 2px solid var(--primary);
+    object-fit: contain;
+    background: white;
+    padding: 5px;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .qris-preview-img:hover {
+    transform: scale(1.03);
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3);
+  }
+
+  /* MODAL ZOOM PREVIEW */
+  .modal-zoom-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.85);
+    z-index: 99999;
+    justify-content: center;
+    align-items: center;
+    backdrop-filter: blur(5px);
+  }
+  .modal-zoom-content {
+    max-width: 90%;
+    max-height: 90%;
+    background: white;
+    padding: 15px;
+    border-radius: 16px;
+    text-align: center;
+    position: relative;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .modal-zoom-content img {
+    max-width: 80vw;
+    max-height: 70vh;
+    object-fit: contain;
+    border-radius: 8px;
+  }
+  .close-zoom-btn {
+    position: absolute;
+    top: -12px;
+    right: -12px;
+    background: #ef4444;
+    color: white;
+    border: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  }
+
+  /* TOAST NOTIFIKASI KHUSUS */
+  .toast-floating {
+    position: fixed;
+    bottom: 25px;
+    right: 25px;
+    padding: 14px 20px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 99999;
+    display: none;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    animation: fadeIn 0.3s ease-in-out;
+  }
+  .toast-floating.success { background: #10b981; color: white; }
+  .toast-floating.error { background: #ef4444; color: white; }
+  .toast-floating.info { background: #0284c7; color: white; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+
+<!-- TOAST FLOATING UNTUK NOTIFIKASI UPGRADE -->
+<div id="toastFloating" class="toast-floating"></div>
+
+<!-- MODAL ZOOM PREVIEW (LOGOUT / QRIS) -->
+<div id="modalZoomQris" class="modal-zoom-overlay" onclick="tutupZoomQris()">
+  <div class="modal-zoom-content" onclick="event.stopPropagation()">
+    <button class="close-zoom-btn" onclick="tutupZoomQris()">&times;</button>
+    <h4 id="lblZoomTitle" style="color:#0f172a; margin-bottom:10px; font-size:14px;">Preview Gambar (Zoom)</h4>
+    <img id="imgZoomQris" src="" alt="Zoom Image">
+    <p style="font-size:11px; color:#64748b; margin-top:8px;">Klik di luar gambar atau tombol [x] untuk menutup</p>
+  </div>
+</div>
+
+<div id="sub-setting" class="tab-content">
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px;">
+    
+    <!-- CARD 1: DISPLAY DATA MASTER & FORM UPDATE DROPDOWN -->
+    <div class="card-box">
+      <h2><i class="fa-solid fa-store"></i> Data Terdaftar & Pengaturan Profil Toko</h2>
+
+      <!-- TAMPILAN INFORMASI MASTER TOKO SAAT INI -->
+      <div class="box-current-info">
+        <h4><i class="fa-solid fa-id-card"></i> Data Master Toko Saat Ini</h4>
+        
+        <!-- PREVIEW LOGO TOKO SQUARE -->
+        <div class="logo-preview-container">
+          <p style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">Logo Resmi Perusahaan / Toko Gadai:</p>
+          <img id="imgLogoPreview" src="https://via.placeholder.com/150?text=No+Logo" class="logo-preview-img" onclick="bukaZoomGambar('imgLogoPreview', 'Logo Toko')" alt="Logo Toko">
+          <p style="font-size:10px; color:var(--primary); margin-top:4px; font-weight:600;"><i class="fa-solid fa-magnifying-glass-plus"></i> Klik logo untuk zoom</p>
+        </div>
+
+        <div class="info-item"><span style="color:var(--text-muted);">Nama Toko / Usaha</span><b id="curNamaToko" style="color:var(--text-main);">-</b></div>
+        <div class="info-item"><span style="color:var(--text-muted);">Email Admin</span><span id="curEmail" style="color:var(--text-main);">-</span></div>
+        <div class="info-item"><span style="color:var(--text-muted);">No. WhatsApp</span><b id="curWa" style="color:var(--primary);">-</b></div>
+        <div class="info-item"><span style="color:var(--text-muted);">Alamat Toko</span><span id="curAlamat" style="color:var(--text-main);">-</span></div>
+        <div class="info-item"><span style="color:var(--text-muted);">Username Login</span><code id="curUsername" style="color:#38bdf8; font-weight:bold;">-</code></div>
+        <div class="info-item"><span style="color:var(--text-muted);">Password Akses</span><span id="curPassword" style="color:#f43f5e;">••••••••</span></div>
+      </div>
+
+      <!-- FORM UNGGAH LOGO PERUSAHAAN (SQUARE 1:1, MAX 5MB, AUTO COMPRESS) -->
+      <div style="background:var(--bg-inner); padding:16px; border-radius:12px; border:1px solid var(--border-color); margin-bottom:18px;">
+        <h4 style="font-size:12px; color:var(--text-main); margin-bottom:10px; font-weight:bold;">
+          <i class="fa-solid fa-image"></i> Kelola / Unggah Logo Toko (Square 1:1)
+        </h4>
+        <div class="form-group-a">
+          <label style="font-size:11px; color:var(--text-muted);">Pilih Berkas Logo (.jpg / .png, Max 5MB)</label>
+          <input type="file" id="fLogoFile" accept="image/png, image/jpeg, image/jpg" class="form-control-a">
+          <small style="display:block; font-size:10px; color:#10b981; margin-top:4px;">*Otomatis dipotong rasio Square (1:1) & dikompres tajam.</small>
+        </div>
+        <button id="btnUploadLogo" onclick="eksekusiUploadLogoStore()" style="width:100%; padding:10px; background:#059669; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">
+          <i class="fa-solid fa-cloud-arrow-up"></i> Upload / Timpa Logo Toko
+        </button>
+      </div>
+
+      <!-- FORM DROPDOWN UPDATE PARAMETER PROFIL -->
+      <div style="background:var(--bg-inner); padding:16px; border-radius:12px; border:1px solid var(--border-color);">
+        <h4 style="font-size:12px; color:var(--text-main); margin-bottom:12px; font-weight:bold;">
+          <i class="fa-solid fa-pen-to-square"></i> Pilih Parameter Profil Yang Ingin Diubah
+        </h4>
+
+        <div class="form-group-a">
+          <label>Pilih Opsi Parameter</label>
+          <select id="selParamUpdate" class="form-control-a" onchange="onChangeParamSelect()">
+            <option value="">-- Pilih Parameter Yang Diubah --</option>
+            <option value="namaToko">1. Nama Toko / Usaha Gadai</option>
+            <option value="email">2. Email Admin Toko</option>
+            <option value="noWa">3. Nomor WhatsApp Admin</option>
+            <option value="alamat">4. Alamat Operasional Toko</option>
+            <option value="password">5. Password Akses Login</option>
+          </select>
+        </div>
+
+        <div class="form-group-a" id="boxInputValue" style="display:none; margin-top:12px;">
+          <label id="lblInputParam">Input Data Baru</label>
+          <input type="text" id="txtParamValue" class="form-control-a" placeholder="Masukkan data baru...">
+        </div>
+
+        <button onclick="eksekusiSimpanFieldStore()" style="width:100%; padding:12px; background:var(--primary); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-top:12px;">
+          <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Parameter
+        </button>
+      </div>
+    </div>
+
+    <!-- CARD 2: PENGATURAN QRIS TOKO -->
+    <div class="card-box">
+      <h2><i class="fa-solid fa-qrcode"></i> Pengaturan QRIS Pembayaran Toko</h2>
+      
+      <div class="qris-preview-container">
+        <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Tampilan Gambar QRIS Toko (Klik Gambar untuk Zoom):</p>
+        <img id="imgQrisPreview" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=KU-GADAI-PAYMENT" class="qris-preview-img" onclick="bukaZoomGambar('imgQrisPreview', 'QRIS Toko')" alt="QRIS Toko">
+        <p style="font-size:11px; color:var(--primary); margin-top:6px; font-weight:600;"><i class="fa-solid fa-magnifying-glass-plus"></i> Klik gambar di atas untuk memperbesar</p>
+      </div>
+
+      <div class="form-group-a">
+        <label style="font-weight:bold; color:var(--text-main);">Unggah Gambar QRIS Baru (.jpg / .png)</label>
+        <input type="file" id="fQrisFile" accept="image/*" class="form-control-a">
+      </div>
+
+      <button id="btnUploadQris" onclick="eksekusiUploadQrisStore()" style="width:100%; padding:12px; background:#0284c7; color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer;">
+        <i class="fa-solid fa-cloud-arrow-up"></i> Perbarui Gambar QRIS
+      </button>
+    </div>
+
+  </div>
+
+  <!-- CARD 3: KELOLA REKENING BANK TOKO -->
+  <div class="card-box" style="margin-top:20px;">
+    <h2><i class="fa-solid fa-building-columns"></i> Kelola Rekening Bank Toko (Untuk Transfer Nasabah)</h2>
+    
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:15px; background:var(--bg-inner); padding:15px; border-radius:12px; border:1px solid var(--border-color);">
+      <div class="form-group-a" style="margin-bottom:0;">
+        <label>Nama Bank (BCA / Mandiri / BRI / dll)</label>
+        <input type="text" id="addBankName" class="form-control-a" placeholder="BCA">
+      </div>
+      <div class="form-group-a" style="margin-bottom:0;">
+        <label>Nomor Rekening</label>
+        <input type="text" id="addBankNo" class="form-control-a" placeholder="1234567890">
+      </div>
+      <div class="form-group-a" style="margin-bottom:0;">
+        <label>Atas Nama (A/N)</label>
+        <input type="text" id="addBankOwner" class="form-control-a" placeholder="Toko Berkah Jaya">
+      </div>
+      <div style="display:flex; align-items:flex-end;">
+        <button onclick="tambahBankToList()" style="width:100%; padding:10px; background:#059669; color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">
+          <i class="fa-solid fa-plus"></i> Tambah Bank
+        </button>
+      </div>
+    </div>
+
+    <table class="table-gadai">
+      <thead>
+        <tr>
+          <th>Nama Bank</th>
+          <th>Nomor Rekening</th>
+          <th>Atas Nama (A/N)</th>
+          <th style="width:80px; text-align:center;">Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyBankList">
+        <tr><td colspan="4" style="text-align:center; color:var(--text-muted);">Belum ada rekening bank ditambahkan.</td></tr>
+      </tbody>
+    </table>
+
+    <button onclick="eksekusiSimpanBankStore()" style="width:100%; padding:12px; background:var(--primary); color:white; border:none; border-radius:10px; font-weight:bold; cursor:pointer; margin-top:15px;">
+      <i class="fa-solid fa-floppy-disk"></i> Simpan Seluruh Daftar Rekening Bank
+    </button>
+  </div>
+</div>
+
+<script>
+  let localBankList = [];
+  let currentUsernameStore = "";
+
+  function showPopUpToast(msg, type) {
+    const t = document.getElementById('toastFloating');
+    if (!t) return;
+    t.className = 'toast-floating ' + type;
+    t.innerHTML = msg;
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 4000);
+  }
+
+  function bukaZoomGambar(imgElementId, title) {
+    const src = document.getElementById(imgElementId).src;
+    if (!src) return;
+    document.getElementById('lblZoomTitle').innerText = title + ' (Zoom)';
+    document.getElementById('imgZoomQris').src = src;
+    document.getElementById('modalZoomQris').style.display = 'flex';
+  }
+
+  function tutupZoomQris() {
+    document.getElementById('modalZoomQris').style.display = 'none';
+  }
+
+  function onChangeParamSelect() {
+    const selVal = document.getElementById('selParamUpdate').value;
+    const boxInput = document.getElementById('boxInputValue');
+    const lblInput = document.getElementById('lblInputParam');
+    const txtInput = document.getElementById('txtParamValue');
+
+    if (!selVal) {
+      boxInput.style.display = 'none';
+      txtInput.value = '';
+      return;
+    }
+
+    boxInput.style.display = 'block';
+    txtInput.value = '';
+    
+    if (selVal === 'namaToko') {
+      lblInput.innerText = 'Input Nama Toko / Usaha Baru:';
+      txtInput.placeholder = 'Contoh: Toko Gadai Berkah Jaya';
+      txtInput.type = 'text';
+    } else if (selVal === 'email') {
+      lblInput.innerText = 'Input Email Admin Baru:';
+      txtInput.placeholder = 'admin@tokogadai.com';
+      txtInput.type = 'email';
+    } else if (selVal === 'noWa') {
+      lblInput.innerText = 'Input Nomor WhatsApp Baru:';
+      txtInput.placeholder = '081234567890';
+      txtInput.type = 'text';
+    } else if (selVal === 'alamat') {
+      lblInput.innerText = 'Input Alamat Toko Baru:';
+      txtInput.placeholder = 'Jl. Ahmad Yani No. 45';
+      txtInput.type = 'text';
+    } else if (selVal === 'password') {
+      lblInput.innerText = 'Input Password Akses Login Baru:';
+      txtInput.placeholder = '••••••••';
+      txtInput.type = 'password';
+    }
+    txtInput.focus();
+  }
+
+  function muatPengaturanStore() {
+    const username = sessionUser.username || sessionStorage.getItem('kg_user') || "";
+    const dbId = sessionUser.dbId || sessionStorage.getItem('kg_dbId') || "";
+    currentUsernameStore = username;
+
+    if (!username) {
+      showPopUpToast('❌ Session username tidak ditemukan, silakan login ulang!', 'error');
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS" && res.profile) {
+          const p = res.profile;
+          document.getElementById('curNamaToko').innerText = p.namaToko || '-';
+          document.getElementById('curEmail').innerText = p.emailAdmin || '-';
+          document.getElementById('curWa').innerText = p.noWa || '-';
+          document.getElementById('curAlamat').innerText = p.alamat || '-';
+          document.getElementById('curUsername').innerText = p.username || '-';
+
+          document.getElementById('selParamUpdate').value = '';
+          document.getElementById('boxInputValue').style.display = 'none';
+          document.getElementById('txtParamValue').value = '';
+
+          if (p.logoUrl) {
+            document.getElementById('imgLogoPreview').src = p.logoUrl;
+          } else {
+            document.getElementById('imgLogoPreview').src = 'https://via.placeholder.com/150?text=No+Logo';
+          }
+
+          if (p.qrisUrl) {
+            document.getElementById('imgQrisPreview').src = p.qrisUrl;
+          }
+
+          localBankList = res.bankAccounts || [];
+          renderTableBankList();
+        } else {
+          showPopUpToast('❌ ' + (res.pesan || 'Gagal memuat data master toko!'), 'error');
+        }
+      })
+      .withFailureHandler(err => showPopUpToast('❌ Error Server: ' + err.message, 'error'))
+      .getStoreSettingsData(dbId, username);
+  }
+
+  // EKSEKUSI UNGGAH LOGO TOKO (KOMPRESI & CROP SQUARE 1:1)
+  function eksekusiUploadLogoStore() {
+    const fileInput = document.getElementById('fLogoFile');
+    if (!fileInput.files || fileInput.files.length === 0) {
+      showPopUpToast('Pilih berkas gambar Logo terlebih dahulu!', 'error');
+      return;
+    }
+
+    const file = fileInput.files[0];
+    const maxMB = 5;
+    if (file.size > maxMB * 1024 * 1024) {
+      showPopUpToast('❌ Ukuran file logo maksimal ' + maxMB + ' MB!', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btnUploadLogo');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memproses & Kompresi Logo...';
+
+    const username = currentUsernameStore || sessionStorage.getItem('kg_user');
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        // PROSES CROP & COMPRESS TO SQUARE (1:1)
+        const canvas = document.createElement('canvas');
+        const size = Math.min(img.width, img.height);
+        const targetDimension = Math.min(size, 600); // Max 600x600 px (Sangat Tajam & Ringan)
+        
+        canvas.width = targetDimension;
+        canvas.height = targetDimension;
+        const ctx = canvas.getContext('2d');
+
+        // Hitung Posisi Center Crop 1:1
+        const startX = (img.width - size) / 2;
+        const startY = (img.height - size) / 2;
+
+        ctx.drawImage(img, startX, startY, size, size, 0, 0, targetDimension, targetDimension);
+
+        // Export Canvas to DataURL (Quality 0.88)
+        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.88);
+
+        showPopUpToast('⏳ Mengunggah Logo ke Google Drive...', 'info');
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Upload / Timpa Logo Toko';
+            
+            if (res.status === "SUCCESS") {
+              showPopUpToast('✅ ' + res.pesan, 'success');
+              document.getElementById('imgLogoPreview').src = res.logoUrl;
+              fileInput.value = '';
+            } else {
+              showPopUpToast('❌ ' + res.pesan, 'error');
+            }
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Upload / Timpa Logo Toko';
+            showPopUpToast('❌ Gagal unggah: ' + err.message, 'error');
+          })
+          .uploadLogoStore(username, compressedBase64, file.name);
+      };
+      img.src = e.target.result;
+    };
+
+    reader.readAsDataURL(file);
+  }
+
+  function eksekusiSimpanFieldStore() {
+    const selVal = document.getElementById('selParamUpdate').value;
+    const newVal = document.getElementById('txtParamValue').value.trim();
+    const username = currentUsernameStore || sessionStorage.getItem('kg_user');
+
+    if (!selVal) {
+      showPopUpToast('Pilih parameter yang ingin diubah terlebih dahulu!', 'error');
+      return;
+    }
+    if (!newVal) {
+      showPopUpToast('Isi data baru untuk parameter terpilih!', 'error');
+      return;
+    }
+
+    showPopUpToast('⏳ Menyimpan perubahan data...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res.status === "SUCCESS") {
+          showPopUpToast('✅ ' + res.pesan, 'success');
+          sessionUser.namaToko = res.namaToko;
+          sessionStorage.setItem('kg_toko', res.namaToko);
+          const elTitle = document.getElementById('namaTokoTitle');
+          if (elTitle) elTitle.innerText = "Dashboard Admin - " + res.namaToko;
+          muatPengaturanStore();
+        } else {
+          showPopUpToast('❌ ' + res.pesan, 'error');
+        }
+      })
+      .withFailureHandler(err => showPopUpToast('❌ Gagal: ' + err.message, 'error'))
+      .simpanFieldProfilStore(username, selVal, newVal);
+  }
+
+  function eksekusiUploadQrisStore() {
+    const fileInput = document.getElementById('fQrisFile');
+    if (!fileInput.files || fileInput.files.length === 0) {
+      showPopUpToast('Pilih foto QRIS terlebih dahulu!', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btnUploadQris');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengunggah ke Google Drive...';
+
+    const username = currentUsernameStore || sessionStorage.getItem('kg_user');
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+      showPopUpToast('⏳ Mengunggah QRIS Toko ke Google Drive...', 'info');
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Perbarui Gambar QRIS';
+          
+          if (res.status === "SUCCESS") {
+            showPopUpToast('✅ ' + res.pesan, 'success');
+            document.getElementById('imgQrisPreview').src = res.qrisUrl;
+            fileInput.value = '';
+          } else {
+            showPopUpToast('❌ ' + res.pesan, 'error');
+          }
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Perbarui Gambar QRIS';
+          showPopUpToast('❌ Gagal unggah: ' + err.message, 'error');
+        })
+        .uploadQrisStore(username, e.target.result, file.name);
+    };
+
+    reader.readAsDataURL(file);
+  }
+
+  function tambahBankToList() {
+    const bank = document.getElementById('addBankName').value.trim();
+    const noRek = document.getElementById('addBankNo').value.trim();
+    const owner = document.getElementById('addBankOwner').value.trim();
+
+    if (!bank || !noRek || !owner) {
+      showPopUpToast('Isi Nama Bank, Nomor Rekening, dan Atas Nama!', 'error');
+      return;
+    }
+
+    localBankList.push({ bankName: bank, bankNo: noRek, bankOwner: owner });
+    document.getElementById('addBankName').value = '';
+    document.getElementById('addBankNo').value = '';
+    document.getElementById('addBankOwner').value = '';
+    renderTableBankList();
+  }
+
+  function hapusBankFromList(index) {
+    localBankList.splice(index, 1);
+    renderTableBankList();
+  }
+
+  function renderTableBankList() {
+    const tbody = document.getElementById('tbodyBankList');
+    if (localBankList.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">Belum ada rekening bank ditambahkan.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '';
+    localBankList.forEach((b, idx) => {
+      tbody.innerHTML += `
+        <tr>
+          <td><b>${b.bankName}</b></td>
+          <td><code>${b.bankNo}</code></td>
+          <td>${b.bankOwner}</td>
+          <td style="text-align:center;">
+            <button onclick="hapusBankFromList(${idx})" style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:11px;">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `;
+    });
+  }
+
+  function eksekusiSimpanBankStore() {
+    const username = currentUsernameStore || sessionStorage.getItem('kg_user');
+    showPopUpToast('⏳ Menyimpan daftar rekening bank...', 'info');
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res.status === "SUCCESS") {
+          showPopUpToast('✅ ' + res.pesan, 'success');
+        } else {
+          showPopUpToast('❌ ' + res.pesan, 'error');
+        }
+      })
+      .simpanBankAccountsStore(username, localBankList);
+  }
+</script>

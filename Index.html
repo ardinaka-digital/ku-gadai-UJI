@@ -1,0 +1,333 @@
+<!--
+============================================================================
+FILE          : Index.html
+MODULE        : Master Layout, SPA Router, Dynamic Theme & Professional Splash
+DEVELOPER     : ardinakadigital@gmail.com
+============================================================================
+-->
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KU-GADAI Pro - Sistem Informasi Gadai</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    /* SISTEM VARIABEL TEMA (DARK MODE & SHINE MODE) */
+    :root[data-theme="dark"] {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --bg-inner: rgba(15, 23, 42, 0.6);
+      --bg-input: #0f172a;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-color: rgba(255, 255, 255, 0.1);
+      --border-accent: rgba(16, 185, 129, 0.3);
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --shadow-color: rgba(0, 0, 0, 0.4);
+      --table-header: rgba(15, 23, 42, 0.9);
+      --table-row-border: rgba(255, 255, 255, 0.08);
+      --card-highlight: rgba(16, 185, 129, 0.15);
+    }
+
+    :root[data-theme="shine"] {
+      --bg-main: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-inner: #f8fafc;
+      --bg-input: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --border-accent: rgba(16, 185, 129, 0.4);
+      --primary: #059669;
+      --primary-hover: #047857;
+      --shadow-color: rgba(15, 23, 42, 0.08);
+      --table-header: #f1f5f9;
+      --table-row-border: #e2e8f0;
+      --card-highlight: rgba(16, 185, 129, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease; }
+    body { background: var(--bg-main); color: var(--text-main); min-height: 100vh; overflow-x: hidden; }
+
+    /* FLOATING THEME TOGGLE BUTTON */
+    .theme-toggle-floating {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      z-index: 10000;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 30px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 15px var(--shadow-color);
+    }
+    .theme-toggle-floating:hover { border-color: var(--primary); }
+
+    .halaman-spa { display: none; width: 100%; min-height: 100vh; }
+    .halaman-spa.aktif { display: block; }
+
+    /* SPLASH SCREEN PROFESSIONAL STYLING */
+    #globalSplashScreen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg-main);
+      z-index: 999999;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 40px 20px;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    #globalSplashScreen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-center-box {
+      margin: auto;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .splash-logo-circle {
+      width: 88px;
+      height: 88px;
+      background: linear-gradient(135deg, var(--primary), #06b6d4);
+      border-radius: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 42px;
+      color: white;
+      box-shadow: 0 0 35px var(--border-accent);
+      animation: splashPulse 2s infinite ease-in-out;
+    }
+    @keyframes splashPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 25px var(--border-accent); }
+      50% { transform: scale(1.06); box-shadow: 0 0 45px var(--primary); }
+    }
+    .splash-title-brand {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin-top: 20px;
+      color: var(--text-main);
+    }
+    .splash-sub-brand {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      font-weight: 500;
+    }
+    .splash-loader-bar {
+      width: 240px;
+      height: 4px;
+      background: var(--bg-inner);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 28px;
+      position: relative;
+      border: 1px solid var(--border-color);
+    }
+    .splash-loader-progress {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), #06b6d4);
+      border-radius: 10px;
+      animation: splashProgress 2s infinite ease-in-out;
+    }
+    @keyframes splashProgress {
+      0% { width: 0%; }
+      50% { width: 75%; }
+      100% { width: 100%; }
+    }
+    .splash-footer-dev {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      border-top: 1px dashed var(--border-color);
+      padding-top: 16px;
+      width: 100%;
+      max-width: 440px;
+      letter-spacing: 0.5px;
+    }
+    .splash-footer-dev b {
+      color: var(--primary);
+    }
+    .splash-footer-dev a {
+      color: #38bdf8;
+      text-decoration: none;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- GLOBAL SPLASH SCREEN -->
+  <div id="globalSplashScreen">
+    <div></div>
+    <div class="splash-center-box">
+      <div class="splash-logo-circle">
+        <i class="fa-solid fa-chart-line"></i>
+      </div>
+      <div class="splash-title-brand">KU-GADAI PRO</div>
+      <div class="splash-sub-brand" id="splashStatusMsg">Sistem Akuntansi & Informasi Gadai Real-Time</div>
+      <div class="splash-loader-bar">
+        <div class="splash-loader-progress"></div>
+      </div>
+    </div>
+
+    <!-- FOOTER DEVELOPER SPONSOR LINKED -->
+    <div class="splash-footer-dev">
+      DEVELOPED BY <b>ARDINAKADIGITAL</b><br>
+      ✉️ <a href="mailto:ardinakadigital@gmail.com" id="splashDevEmail">ardinakadigital@gmail.com</a>
+    </div>
+  </div>
+
+  <!-- TOMBOL FLOATING TEMA -->
+  <button class="theme-toggle-floating" onclick="toggleTheme()" id="btnThemeToggle">
+    <i class="fa-solid fa-sun" id="iconTheme"></i> <span id="labelTheme">Shine Mode</span>
+  </button>
+
+  <!-- ENKAPSULASI MODUL TAMPILAN -->
+  <?!= include('view_login'); ?>
+  <?!= include('view_nasabah'); ?>
+  <?!= include('view_admin'); ?>
+  <?!= include('view_dev'); ?>
+
+  <script>
+    const sessionUser = {
+      role: "",
+      username: "",
+      namaToko: "",
+      dbId: "",
+      noWaAdmin: "",
+      logoUrl: "",
+      dataNasabah: null
+    };
+
+    function jalankanSplashScreen(pesan, durasiMs = 1800, callback) {
+      const splash = document.getElementById('globalSplashScreen');
+      const lblMsg = document.getElementById('splashStatusMsg');
+      if (lblMsg && pesan) lblMsg.innerText = pesan;
+
+      splash.classList.remove('hidden');
+
+      setTimeout(() => {
+        splash.classList.add('hidden');
+        if (typeof callback === 'function') callback();
+      }, durasiMs);
+    }
+
+    function toggleTheme() {
+      const htmlEl = document.documentElement;
+      const currentTheme = htmlEl.getAttribute('data-theme') || 'dark';
+      const newTheme = (currentTheme === 'dark') ? 'shine' : 'dark';
+      
+      htmlEl.setAttribute('data-theme', newTheme);
+      localStorage.setItem('kg_theme', newTheme);
+      updateThemeButtonUI(newTheme);
+    }
+
+    function updateThemeButtonUI(theme) {
+      const icon = document.getElementById('iconTheme');
+      const label = document.getElementById('labelTheme');
+      if (theme === 'shine') {
+        if (icon) icon.className = 'fa-solid fa-moon';
+        if (label) label.innerText = 'Dark Mode';
+      } else {
+        if (icon) icon.className = 'fa-solid fa-sun';
+        if (label) label.innerText = 'Shine Mode';
+      }
+    }
+
+    function pindahHalaman(idHalaman) {
+      document.querySelectorAll('.halaman-spa').forEach(el => el.classList.remove('aktif'));
+      const target = document.getElementById(idHalaman);
+      if (target) {
+        target.classList.add('aktif');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const savedTheme = localStorage.getItem('kg_theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+      updateThemeButtonUI(savedTheme);
+
+      google.script.run
+        .withSuccessHandler(cfg => {
+          if (cfg && cfg.emailDev) {
+            const elEmail = document.getElementById('splashDevEmail');
+            if (elEmail) {
+              elEmail.innerText = cfg.emailDev;
+              elEmail.href = 'mailto:' + cfg.emailDev;
+            }
+          }
+        })
+        .getDevSettingsConfig();
+
+      const savedRole = sessionStorage.getItem('kg_role');
+      const savedUser = sessionStorage.getItem('kg_user');
+      const savedDbId = sessionStorage.getItem('kg_dbId');
+      const savedToko = sessionStorage.getItem('kg_toko');
+      const savedLogo = sessionStorage.getItem('kg_logo');
+
+      jalankanSplashScreen("Menyiapkan Sistem Keuangan Real-Time...", 1600, () => {
+        if (savedRole === 'ADMIN' && savedDbId) {
+          sessionUser.role = 'ADMIN';
+          sessionUser.username = savedUser || "";
+          sessionUser.dbId = savedDbId;
+          sessionUser.namaToko = savedToko || "KU-GADAI";
+          sessionUser.logoUrl = savedLogo || "";
+          
+          if (typeof setHeaderTokoUI === 'function') {
+            setHeaderTokoUI(savedToko, savedLogo);
+          }
+          
+          pindahHalaman('hal-admin');
+          if (typeof muatDataDashboardAdmin === 'function') muatDataDashboardAdmin();
+        } else if (savedRole === 'DEVELOPER') {
+          sessionUser.role = 'DEVELOPER';
+          pindahHalaman('hal-dev');
+          if (typeof muatDataDeveloper === 'function') muatDataDeveloper();
+        } else {
+          pindahHalaman('hal-login');
+        }
+      });
+    });
+
+    function eksekusiLogout() {
+      sessionStorage.clear();
+      sessionUser.role = "";
+      sessionUser.username = "";
+      sessionUser.dbId = "";
+      sessionUser.namaToko = "";
+      sessionUser.logoUrl = "";
+      sessionUser.dataNasabah = null;
+      
+      jalankanSplashScreen("Mengakhiri Sesi Akun...", 1200, () => {
+        pindahHalaman('hal-login');
+      });
+    }
+  </script>
+</body>
+</html>

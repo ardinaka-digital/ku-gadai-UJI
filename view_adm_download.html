@@ -1,0 +1,280 @@
+<!--
+============================================================================
+FILE          : view_adm_download.html
+MODULE        : Pusat Unduh Laporan Keuangan, Arus Kas & Backup Database
+DEVELOPER     : ardinakadigital@gmail.com
+============================================================================
+-->
+<div id="sub-download" class="tab-content">
+  <div class="card-box" style="max-width: 900px; margin: 0 auto;">
+    
+    <h2 style="justify-content: center; text-align: center;"><i class="fa-solid fa-cloud-arrow-down"></i> Pusat Unduh Laporan & Backup Database</h2>
+    <p style="font-size:12px; color:var(--text-muted); text-align:center; margin-bottom:20px;">
+      Seluruh berkas diproses dan diunduh langsung ke perangkat Anda secara aman.
+    </p>
+
+    <!-- PANEL FILTER PERIODE TANGGAL -->
+    <div style="background: var(--bg-inner); padding: 18px; border-radius: 12px; border: 1px solid var(--border-accent); margin-bottom: 25px;">
+      <h4 style="font-size: 13px; color: var(--primary); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+        <i class="fa-solid fa-calendar-check"></i> Pilih Periode Laporan Keuangan & Arus Kas
+      </h4>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: flex-end;">
+        <div class="form-group-a" style="margin-bottom:0;">
+          <label>Periode Waktu</label>
+          <select id="pFilterType" class="form-control-a" onchange="toggleCustomDateRange(this.value)">
+            <option value="BULAN_INI" selected>Bulan Ini</option>
+            <option value="HARI_INI">Hari Ini</option>
+            <option value="MINGGU_INI">Minggu Ini</option>
+            <option value="TAHUN_INI">Tahun Ini</option>
+            <option value="CUSTOM">Pilih Range Tanggal (Custom)</option>
+          </select>
+        </div>
+
+        <div class="form-group-a box-custom-date" style="margin-bottom:0; display:none;">
+          <label>Tanggal Awal</label>
+          <input type="date" id="pTglAwal" class="form-control-a">
+        </div>
+
+        <div class="form-group-a box-custom-date" style="margin-bottom:0; display:none;">
+          <label>Tanggal Akhir</label>
+          <input type="date" id="pTglAkhir" class="form-control-a">
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. LAPORAN KEUANGAN & LABA RUGI -->
+    <h4 style="font-size:13px; color:var(--primary); text-align:left; margin-bottom:12px; border-bottom:1px dashed var(--border-color); padding-bottom:6px;">
+      <i class="fa-solid fa-file-invoice-dollar"></i> Laporan Keuangan & Laba Rugi
+    </h4>
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:15px; margin-bottom:25px;">
+      <button onclick="eksekusiUnduhLaporan('KEUANGAN', 'DOC')" style="padding:14px; background:#0284c7; border:none; border-radius:12px; color:white; font-weight:bold; cursor:pointer; font-size:13px;">
+        <i class="fa-solid fa-file-word" style="font-size:20px; margin-bottom:4px; display:block;"></i> Laporan Keuangan (.doc)
+      </button>
+      
+      <button onclick="eksekusiUnduhLaporan('KEUANGAN', 'PDF')" style="padding:14px; background:#ef4444; border:none; border-radius:12px; color:white; font-weight:bold; cursor:pointer; font-size:13px;">
+        <i class="fa-solid fa-file-pdf" style="font-size:20px; margin-bottom:4px; display:block;"></i> Laporan Keuangan (.pdf)
+      </button>
+    </div>
+
+    <!-- 2. LAPORAN ARUS KAS (CASH FLOW STATEMENT) -->
+    <h4 style="font-size:13px; color:#38bdf8; text-align:left; margin-bottom:12px; border-bottom:1px dashed var(--border-color); padding-bottom:6px;">
+      <i class="fa-solid fa-money-bill-transfer"></i> Laporan Arus Kas (Cash Flow)
+    </h4>
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:15px; margin-bottom:25px;">
+      <button onclick="eksekusiUnduhLaporan('CASHFLOW', 'DOC')" style="padding:14px; background:#0369a1; border:none; border-radius:12px; color:white; font-weight:bold; cursor:pointer; font-size:13px;">
+        <i class="fa-solid fa-file-word" style="font-size:20px; margin-bottom:4px; display:block;"></i> Laporan Arus Kas (.doc)
+      </button>
+      
+      <button onclick="eksekusiUnduhLaporan('CASHFLOW', 'PDF')" style="padding:14px; background:#dc2626; border:none; border-radius:12px; color:white; font-weight:bold; cursor:pointer; font-size:13px;">
+        <i class="fa-solid fa-file-pdf" style="font-size:20px; margin-bottom:4px; display:block;"></i> Laporan Arus Kas (.pdf)
+      </button>
+    </div>
+
+    <!-- 3. BACKUP DATABASE EXCEL (.XLSX) -->
+    <h4 style="font-size:13px; color:var(--text-main); text-align:left; margin-bottom:12px; border-bottom:1px dashed var(--border-color); padding-bottom:6px;">
+      <i class="fa-solid fa-database"></i> Backup Database Lengkap
+    </h4>
+    <div>
+      <button onclick="downloadDatabaseExcelDirect()" style="width:100%; padding:16px; background:var(--primary); border:none; border-radius:12px; color:white; font-weight:bold; cursor:pointer; font-size:13px;">
+        <i class="fa-solid fa-file-excel" style="font-size:22px; margin-bottom:6px; display:block;"></i> UNDUH FULL DATABASE EXCEL (.XLSX)
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  function toggleCustomDateRange(val) {
+    const boxs = document.querySelectorAll('.box-custom-date');
+    boxs.forEach(b => {
+      b.style.display = (val === 'CUSTOM') ? 'block' : 'none';
+    });
+  }
+
+  function getFilterParamValues() {
+    return {
+      type: document.getElementById('pFilterType').value,
+      tglAwal: document.getElementById('pTglAwal').value,
+      tglAkhir: document.getElementById('pTglAkhir').value
+    };
+  }
+
+  function downloadDatabaseExcelDirect() {
+    const dbId = (typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId');
+    if (!dbId) { 
+      if (typeof showToast === 'function') showToast("❌ ID Database tidak ditemukan!", "error"); 
+      return; 
+    }
+
+    if (typeof showToast === 'function') showToast("⏳ Mengunduh Database Excel...", "info");
+    const downloadUrl = 'https://docs.google.com/spreadsheets/d/' + dbId + '/export?format=xlsx';
+    
+    const a = document.createElement('a');
+    a.href = downloadUrl;
+    a.download = 'Database_Gadai_' + new Date().toISOString().split('T')[0] + '.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function eksekusiUnduhLaporan(kategoriLaporan, format) {
+    const dbId = (typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId');
+    if (!dbId) { 
+      if (typeof showToast === 'function') showToast("❌ ID Database tidak ditemukan!", "error"); 
+      return; 
+    }
+
+    const p = getFilterParamValues();
+    if (p.type === 'CUSTOM' && (!p.tglAwal || !p.tglAkhir)) {
+      if (typeof showToast === 'function') showToast("Pilih Tanggal Awal & Tanggal Akhir untuk mode Custom!", "error");
+      return;
+    }
+
+    if (typeof showToast === 'function') showToast("⏳ Memproses data laporan...", "info");
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS") {
+          if (format === 'DOC') {
+            if (kategoriLaporan === 'KEUANGAN') generateWordLaporanKeuangan(res.data);
+            else generateWordLaporanArusKas(res.data);
+          } else if (format === 'PDF') {
+            const pdfUrl = 'https://docs.google.com/spreadsheets/d/' + dbId + '/export?format=pdf&portrait=true&size=A4&gridlines=false&fittowidth=true';
+            window.open(pdfUrl, '_blank');
+          }
+        } else {
+          if (typeof showToast === 'function') showToast("❌ " + (res ? res.pesan : "Gagal memproses data"), "error");
+        }
+      })
+      .getExportLaporanDataFiltered(dbId, p.type, p.tglAwal, p.tglAkhir);
+  }
+
+  function generateWordLaporanKeuangan(d) {
+    const s = d.summary || {};
+    const html = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head><title>Laporan Keuangan</title><style>body{font-family:Arial,sans-serif; font-size:11pt;} table{width:100%; border-collapse:collapse; margin-top:10px;} th,td{padding:7px; border:1px solid #333;} th{background:#f0f0f0;}</style></head>
+      <body>
+        <h2 style="text-align:center; margin-bottom:2px;">LAPORAN KEUANGAN & LABA RUGI</h2>
+        <p style="text-align:center; font-size:10pt; margin-top:0;"><b>TOKO: ${d.namaToko}</b><br>Periode: ${d.periodeLabel}<br>Waktu Cetak: ${d.tglCetak}</p>
+        <hr>
+        <h3>1. RINCIAN PENDAPATAN OPERASIONAL</h3>
+        <table>
+          <tr><td>Pendapatan Bunga Gadai</td><td style="text-align:right;">Rp ${(s.totalPendapatanBunga || 0).toLocaleString('id-ID')}</td></tr>
+          <tr><td>Pendapatan Admin Pinjaman</td><td style="text-align:right;">Rp ${(s.totalPendapatanAdmin || 0).toLocaleString('id-ID')}</td></tr>
+          <tr><td>Pendapatan Adendum & Perpanjang Pinjaman</td><td style="text-align:right;">Rp ${((s.totalPendapatanAdendum || 0) + (s.totalKasPerpanjangan || 0)).toLocaleString('id-ID')}</td></tr>
+          <tr><td>Pendapatan Kas Masuk Lain-Lain</td><td style="text-align:right;">Rp ${(s.totalKasMasukLain || 0).toLocaleString('id-ID')}</td></tr>
+          <tr style="font-weight:bold; background:#f0f0f0;"><td>TOTAL PENDAPATAN OPERASIONAL</td><td style="text-align:right;">Rp ${(s.totalPendapatanOperasional || 0).toLocaleString('id-ID')}</td></tr>
+        </table>
+        <br>
+        <h3>2. BEBAN OPERASIONAL</h3>
+        <table>
+          <tr><td>Beban Operasional Toko / Kas Keluar</td><td style="text-align:right;">Rp ${(s.totalKasKeluarOps || 0).toLocaleString('id-ID')}</td></tr>
+          <tr><td>Beban Bagi Hasil Investor & Bunga Bank</td><td style="text-align:right;">Rp ${(s.totalBebanBungaInvestorBank || 0).toLocaleString('id-ID')}</td></tr>
+          <tr style="font-weight:bold; background:#f0f0f0;"><td>TOTAL BEBAN OPERASIONAL</td><td style="text-align:right;">Rp ${(s.totalBebanOperasional || 0).toLocaleString('id-ID')}</td></tr>
+        </table>
+        <br>
+        <table>
+          <tr style="font-weight:bold; background:#e6f4ea; font-size:12pt;">
+            <td>LABA BERSIH OPERASIONAL (NET PROFIT)</td>
+            <td style="text-align:right;">Rp ${(s.labaBersihOperasional || 0).toLocaleString('id-ID')}</td>
+          </tr>
+        </table>
+        <br>
+        <h3>3. JURNAL UMUM BERPASANGAN (DOUBLE-ENTRY)</h3>
+        <p><b>Status Verifikasi Balance: ${s.statusBalance}</b> | Total Debet: Rp ${(s.totalDebetPeriode || 0).toLocaleString('id-ID')} | Total Kredit: Rp ${(s.totalKreditPeriode || 0).toLocaleString('id-ID')}</p>
+        <table>
+          <tr><th>ID Jurnal</th><th>Tanggal</th><th>Akun Debet</th><th>Akun Kredit</th><th>Debet (Rp)</th><th>Kredit (Rp)</th></tr>
+          ${renderJurnalDoubleEntryRowsHtml(d.jurnal)}
+        </table>
+      </body>
+      </html>
+    `;
+    downloadHtmlAsWord(html, `Laporan_Keuangan_${d.namaToko}_${new Date().toISOString().split('T')[0]}.doc`);
+  }
+
+  function generateWordLaporanArusKas(d) {
+    const s = d.summary || {};
+    const html = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head><title>Laporan Arus Kas</title><style>body{font-family:Arial,sans-serif; font-size:11pt;} table{width:100%; border-collapse:collapse; margin-top:10px;} th,td{padding:7px; border:1px solid #333;} th{background:#f0f0f0;}</style></head>
+      <body>
+        <h2 style="text-align:center; margin-bottom:2px;">LAPORAN ARUS KAS (CASH FLOW STATEMENT)</h2>
+        <p style="text-align:center; font-size:10pt; margin-top:0;"><b>TOKO: ${d.namaToko}</b><br>Periode: ${d.periodeLabel}<br>Waktu Cetak: ${d.tglCetak}</p>
+        <hr>
+        <table>
+          <tr style="font-weight:bold; background:#f8fafc;">
+            <td>SALDO AWAL KAS (BEGINNING CASH)</td>
+            <td style="text-align:right;">Rp ${(s.saldoAwalKas || 0).toLocaleString('id-ID')}</td>
+          </tr>
+        </table>
+        <br>
+        <h3>1. ARUS KAS DARI AKTIVITAS OPERASIONAL</h3>
+        <table>
+          <tr><td>Penerimaan Kas (Pelunasan Pokok + Pendapatan Operasional)</td><td style="text-align:right;">Rp ${(s.penerimaanKasOperasional || 0).toLocaleString('id-ID')}</td></tr>
+          <tr><td>Pengeluaran Kas (Pencairan Pinjaman + Beban Ops)</td><td style="text-align:right;">(Rp ${(s.pengeluaranKasOperasional || 0).toLocaleString('id-ID')})</td></tr>
+          <tr style="font-weight:bold; background:#f0f0f0;"><td>Arus Kas Bersih Aktivitas Operasional</td><td style="text-align:right;">Rp ${(s.arusKasBersihOperasional || 0).toLocaleString('id-ID')}</td></tr>
+        </table>
+        <br>
+        <h3>2. ARUS KAS DARI AKTIVITAS PENDANAAN / MODAL</h3>
+        <table>
+          <tr><td>Penerimaan Modal Disetor (Investor / Bank)</td><td style="text-align:right;">Rp ${(s.penerimaanKasPendanaan || 0).toLocaleString('id-ID')}</td></tr>
+          <tr><td>Pengeluaran Bagi Hasil / Bunga Bank</td><td style="text-align:right;">(Rp ${(s.pengeluaranKasPendanaan || 0).toLocaleString('id-ID')})</td></tr>
+          <tr style="font-weight:bold; background:#f0f0f0;"><td>Arus Kas Bersih Aktivitas Pendanaan</td><td style="text-align:right;">Rp ${(s.arusKasBersihPendanaan || 0).toLocaleString('id-ID')}</td></tr>
+        </table>
+        <br>
+        <table>
+          <tr style="font-weight:bold; background:#e0f2fe;">
+            <td>KENAIKAN / (PENURUNAN) BERSIH KAS PERIODE INI</td>
+            <td style="text-align:right;">Rp ${(s.kenaikanPenurunanKas || 0).toLocaleString('id-ID')}</td>
+          </tr>
+          <tr style="font-weight:bold; background:#e6f4ea; font-size:12pt;">
+            <td>SALDO AKHIR KAS REAL-TIME (ENDING CASH)</td>
+            <td style="text-align:right;">Rp ${(s.saldoAkhirKas || 0).toLocaleString('id-ID')}</td>
+          </tr>
+        </table>
+        <br>
+        <h3>3. JURNAL UMUM BERPASANGAN</h3>
+        <table>
+          <tr><th>ID Jurnal</th><th>Tanggal</th><th>Akun Debet</th><th>Akun Kredit</th><th>Debet (Rp)</th><th>Kredit (Rp)</th></tr>
+          ${renderJurnalDoubleEntryRowsHtml(d.jurnal)}
+        </table>
+      </body>
+      </html>
+    `;
+    downloadHtmlAsWord(html, `Laporan_ArusKas_${d.namaToko}_${new Date().toISOString().split('T')[0]}.doc`);
+  }
+
+  function renderJurnalDoubleEntryRowsHtml(jurnalList) {
+    if (!jurnalList || jurnalList.length === 0) {
+      return '<tr><td colspan="6" style="text-align:center;">Tidak ada transaksi pada periode ini.</td></tr>';
+    }
+    let rows = '';
+    jurnalList.forEach(j => {
+      rows += `
+        <tr>
+          <td>${j.idJurnal}</td>
+          <td>${j.tglStr}</td>
+          <td>${j.akunDebet}</td>
+          <td>${j.akunKredit}</td>
+          <td style="text-align:right;">Rp ${Number(j.debetVal || j.jumlah).toLocaleString('id-ID')}</td>
+          <td style="text-align:right;">Rp ${Number(j.kreditVal || j.jumlah).toLocaleString('id-ID')}</td>
+        </tr>
+      `;
+    });
+    return rows;
+  }
+
+  function downloadHtmlAsWord(htmlContent, fileName) {
+    const blob = new Blob(['\ufeff' + htmlContent], { type: 'application/msword' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+</script>

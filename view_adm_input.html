@@ -1,0 +1,619 @@
+<!--
+============================================================================
+FILE          : view_adm_input.html
+MODULE        : Form Input Akad Pinjaman Baru & Cetak Nota A4 Resmi (Tampilan Kas Real-Time Matched)
+DEVELOPER     : ardinakadigital@gmail.com
+============================================================================
+-->
+<div id="sub-input" class="tab-content active">
+  <div class="card-box">
+    <h2><i class="fa-solid fa-pen-to-square"></i> Form Akad Transaksi Pinjaman Gadai Baru / Adendum</h2>
+    
+    <!-- INDIKATOR STATUS SALDO KAS OPERASIONAL REAL-TIME (SAMAKAN DENGAN VIEW ADM LAPORAN) -->
+    <div id="boxStatusSaldo" class="stat-card" style="background: var(--card-highlight, #1e293b); border: 1px solid var(--border-accent, #0284c7); padding: 14px 18px; border-radius: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+      <div>
+        <h3 style="color:#f59e0b; font-size: 13px; margin: 0 0 4px 0; font-weight: bold;">
+          <i class="fa-solid fa-wallet"></i> Saldo Akhir Kas Real-Time
+        </h3>
+        <p id="lblSaldoRealtime" style="color:#f59e0b; font-size: 22px; font-weight: bold; margin: 0;">Rp 0</p>
+        <small id="lblSaldoAwalKasInput" style="color: var(--text-muted, #94a3b8); font-size: 10px; display: block; margin-top: 2px;">Saldo Awal: Rp 0</small>
+      </div>
+      <button type="button" onclick="muatSaldoRealtimeInput()" class="btn-action" style="background: rgba(2, 132, 199, 0.15); color: #38bdf8; border: 1px solid var(--border-accent, #0284c7); padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 6px;">
+        <i class="fa-solid fa-rotate"></i> Refresh Saldo
+      </button>
+    </div>
+
+    <div class="form-grid-2">
+      <!-- KOLOM KIRI: DATA NASABAH -->
+      <div style="background: var(--bg-inner); padding: 16px; border-radius: 12px; border: 1px solid var(--border-color);">
+        <h4 style="color:#38bdf8; font-size:13px; margin-bottom:12px;"><i class="fa-solid fa-user-gear"></i> Identitas & Kontak Nasabah</h4>
+        
+        <!-- PILIHAN NASABAH EKSISTING -->
+        <div class="form-group-a" style="background: rgba(56, 189, 248, 0.1); padding: 10px; border-radius: 8px; border: 1px dashed #38bdf8; margin-bottom: 12px;">
+          <label style="color:#38bdf8; font-weight:bold;">🔍 Cari / Pilih Nasabah Eksisting:</label>
+          <select id="fSelectNasabah" class="form-control-a" onchange="pilihNasabahEksisting(this.value)">
+            <option value="">-- Nasabah Baru (Input Manual) --</option>
+          </select>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+          <div class="form-group-a">
+            <label>Tanggal Akad (Realisasi)</label>
+            <input type="date" id="fTglAkad" class="form-control-a" onchange="hitungSimulasiPencairan()">
+          </div>
+          <div class="form-group-a">
+            <label>Jenis Transaksi Akad</label>
+            <select id="fJenisAkad" class="form-control-a" onchange="toggleJenisAkad(this.value)">
+              <option value="BARU" selected>Akad Pinjaman Baru</option>
+              <option value="ADENDUM">Adendum / Perpanjang Akad</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group-a">
+          <label>NIK Nasabah (16 Digit)</label>
+          <input type="text" id="fNik" class="form-control-a" placeholder="16 Digit NIK KTP">
+        </div>
+        <div class="form-group-a">
+          <label>Nama Nasabah (Sesuai KTP)</label>
+          <input type="text" id="fNama" class="form-control-a" placeholder="Nama lengkap nasabah">
+        </div>
+        <div class="form-group-a">
+          <label>No WA Nasabah</label>
+          <input type="text" id="fWa" class="form-control-a" placeholder="081234567890" onblur="formatInputHp(this)">
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+          <div class="form-group-a">
+            <label>Nama Kontak Darurat</label>
+            <input type="text" id="fNamaDarurat" class="form-control-a" placeholder="Kerabat / Keluarga">
+          </div>
+          <div class="form-group-a">
+            <label>WA Kontak Darurat</label>
+            <input type="text" id="fWaDarurat" class="form-control-a" placeholder="0811223344" onblur="formatInputHp(this)">
+          </div>
+        </div>
+        <div class="form-group-a">
+          <label>Alamat KTP</label>
+          <input type="text" id="fAlamatKtp" class="form-control-a" placeholder="Alamat KTP lengkap">
+        </div>
+        <div class="form-group-a">
+          <label>Alamat Domisili</label>
+          <input type="text" id="fAlamatDomisili" class="form-control-a" placeholder="Alamat domisili saat ini">
+        </div>
+      </div>
+
+      <!-- KOLOM KANAN: AGUNAN & PINJAMAN -->
+      <div style="background: var(--bg-inner); padding: 16px; border-radius: 12px; border: 1px solid var(--border-color);">
+        <h4 style="color:var(--primary); font-size:13px; margin-bottom:12px;"><i class="fa-solid fa-box-archive"></i> Detail Agunan & Rincian Pinjaman</h4>
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+          <div class="form-group-a">
+            <label>Barang Agunan</label>
+            <input type="text" id="fAgunan" class="form-control-a" placeholder="Contoh: Laptop / Sepeda Motor">
+          </div>
+          <div class="form-group-a">
+            <label>Tipe / Seri / Model</label>
+            <input type="text" id="fTipeAgunan" class="form-control-a" placeholder="Contoh: Asus ROG / Vario 160">
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+          <div class="form-group-a">
+            <label>Taksiran Pasar (Rp)</label>
+            <input type="text" id="fTaksiran" class="form-control-a" placeholder="Rp 0" oninput="formatCurrencyInput(this)">
+          </div>
+          <div class="form-group-a">
+            <label>Plafon Pinjaman (Rp)</label>
+            <input type="text" id="fPlafon" class="form-control-a" placeholder="Rp 0" oninput="formatCurrencyInput(this); hitungSimulasiPencairan();">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px;">
+          <div class="form-group-a">
+            <label>Tenor</label>
+            <input type="number" id="fTenorAngka" class="form-control-a" value="7" oninput="hitungSimulasiPencairan()">
+          </div>
+          <div class="form-group-a">
+            <label>Satuan</label>
+            <select id="fTenorSatuan" class="form-control-a" onchange="hitungSimulasiPencairan()">
+              <option value="Hari" selected>Hari</option>
+              <option value="Minggu">Minggu</option>
+              <option value="Bulan">Bulan</option>
+            </select>
+          </div>
+          <div class="form-group-a">
+            <label>Bunga (%)</label>
+            <input type="number" id="fBunga" class="form-control-a" value="2.5" step="0.1" oninput="hitungSimulasiPencairan()">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+          <div class="form-group-a">
+            <label>Biaya Admin (Rp)</label>
+            <input type="text" id="fAdmin" class="form-control-a" value="Rp 30.000" oninput="formatCurrencyInput(this); hitungSimulasiPencairan();">
+          </div>
+          <div class="form-group-a">
+            <label>Biaya Adendum (Rp)</label>
+            <input type="text" id="fAdendum" class="form-control-a" value="Rp 0" readonly oninput="formatCurrencyInput(this); hitungSimulasiPencairan();">
+          </div>
+        </div>
+
+        <!-- FORM ALASAN JIKA SALDO DEFISIT -->
+        <div id="boxCatatanDefisit" style="display: none; background: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; padding: 12px; border-radius: 8px; margin-top: 10px;">
+          <label style="color: #ef4444; font-size: 11px; font-weight: bold;">⚠️ Peringatan: Pencairan Melebihi Saldo Kas. Masukkan Alasan/Keterangan Pencairan Minus:*</label>
+          <input type="text" id="fCatatanDefisit" class="form-control-a" style="border-color: #ef4444; margin-top: 4px;" placeholder="Contoh: Menggunakan Kas Cadangan Owner / Talangan Sementara">
+        </div>
+
+        <!-- SIMULASI AKUN AKUNTANSI -->
+        <div class="calc-breakdown-card">
+          <div class="calc-row"><span>Plafon Utama:</span><b id="rPlafon">Rp 0</b></div>
+          <div class="calc-row"><span>Pot. Bunga (<span id="rBungaPersen">2.5</span>%):</span><span id="rPotBunga" style="color:#ef4444;">- Rp 0</span></div>
+          <div class="calc-row"><span>Pot. Biaya Admin:</span><span id="rPotAdmin" style="color:#ef4444;">- Rp 0</span></div>
+          <div class="calc-row" id="rowPotAdendum" style="display:none;"><span>Pot. Biaya Adendum:</span><span id="rPotAdendum" style="color:#ef4444;">- Rp 0</span></div>
+          <div class="calc-row total">
+            <span>Pencairan Bersih Diterima:</span>
+            <b id="rPencairanBersih" style="color:var(--primary); font-size:15px;">Rp 0</b>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button onclick="bukaModalReviewAkad()" style="width:100%; margin-top:20px; padding:14px; font-size:14px; background:linear-gradient(135deg, var(--primary), var(--primary-hover)); border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer;">
+      <i class="fa-solid fa-eye"></i> REVIEW AKAD TRANSAKSI & CETAK A4
+    </button>
+  </div>
+</div>
+
+<!-- MODAL REVIEW AKAD TRANSAKSI -->
+<div id="modalReview" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); width:90%; max-width:600px; padding:24px; border-radius:16px; border:1px solid var(--border-color); max-height:90vh; overflow-y:auto;">
+    <h3 style="color:var(--primary); margin-bottom:15px; border-bottom:1px solid var(--border-color); padding-bottom:10px;">
+      <i class="fa-solid fa-file-contract"></i> Pratinjau Akad Transaksi (A4 Ready)
+    </h3>
+    <div id="bodyReviewAkad" style="font-size:13px; color:var(--text-main); line-height:1.6;"></div>
+    
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:20px;">
+      <button onclick="cetakNotaPratinjau()" style="padding:12px; background:#0284c7; border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer;">
+        <i class="fa-solid fa-print"></i> Cetak Surat Akad A4
+      </button>
+      <button onclick="eksekusiSimpanFinal()" style="padding:12px; background:var(--primary); border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer;">
+        <i class="fa-solid fa-circle-check"></i> Konfirmasi & Simpan
+      </button>
+    </div>
+    <button onclick="tutupModalReview()" style="width:100%; margin-top:8px; padding:8px; background:transparent; border:none; color:var(--text-muted); cursor:pointer; font-size:12px;">Batal / Edit Data</button>
+  </div>
+</div>
+
+<script>
+  let cachedSaldoRealtime = 0;
+  let listNasabahCache = [];
+
+  // Helper safe parse nominal
+  function safeParseNominal(val) {
+    if (typeof window.parseNominal === 'function') return window.parseNominal(val);
+    if (typeof parseNominal === 'function') return parseNominal(val);
+    if (!val) return 0;
+    let str = val.toString().replace(/[^0-9,-]/g, '').replace(',', '.');
+    return parseFloat(str) || 0;
+  }
+
+  // Listener Event saat ada update saldo dari menu investor/kas
+  window.addEventListener('updateSaldoKas', () => {
+    muatSaldoRealtimeInput();
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initInputPage();
+  });
+
+  // Backup inisialisasi jika DOMContentLoaded sudah terlewat
+  setTimeout(() => {
+    initInputPage();
+  }, 300);
+
+  function initInputPage() {
+    muatDaftarNasabahEksisting();
+    muatSaldoRealtimeInput();
+  }
+
+  function getActiveDbId() {
+    let dbId = null;
+
+    if (typeof sessionUser !== 'undefined' && sessionUser) {
+      dbId = sessionUser.db_id || sessionUser.dbId;
+    }
+
+    if (!dbId) {
+      try {
+        const rawSess = sessionStorage.getItem('sessionUser');
+        if (rawSess) {
+          const parsed = JSON.parse(rawSess);
+          dbId = parsed.db_id || parsed.dbId;
+        }
+      } catch(e) {}
+    }
+
+    if (!dbId) {
+      dbId = sessionStorage.getItem('kg_dbId') || sessionStorage.getItem('kg_db_id') || sessionStorage.getItem('db_id');
+    }
+
+    if (!dbId || String(dbId).trim() === "" || String(dbId).trim() === "null" || String(dbId).trim() === "undefined") {
+      return null;
+    }
+    return String(dbId).trim();
+  }
+
+  function muatSaldoRealtimeInput() {
+    const dbId = getActiveDbId();
+    const elLbl = document.getElementById('lblSaldoRealtime');
+    const elSub = document.getElementById('lblSaldoAwalKasInput');
+    
+    if (!dbId) {
+      if (elLbl) elLbl.innerText = 'Rp 0 (Database ID Belum Set)';
+      setTimeout(() => {
+        if (getActiveDbId()) muatSaldoRealtimeInput();
+      }, 1000);
+      return;
+    }
+
+    if (elLbl) elLbl.innerText = 'Memuat Saldo...';
+
+    google.script.run
+      .withSuccessHandler(res => {
+        let angkaSaldo = 0;
+        let angkaSaldoAwal = 0;
+
+        // Ekstraksi nilai angka yang fleksibel & persis dengan view adm laporan
+        if (typeof res === 'number') {
+          angkaSaldo = res;
+        } else if (typeof res === 'object' && res !== null) {
+          if (res.laporan) {
+            angkaSaldo = Number(res.laporan.saldoAkhirKas !== undefined ? res.laporan.saldoAkhirKas : (res.laporan.saldoKasBersih || 0)) || 0;
+            angkaSaldoAwal = Number(res.laporan.saldoAwalKas || 0) || 0;
+          } else {
+            angkaSaldo = Number(res.saldoAkhirKas !== undefined ? res.saldoAkhirKas : (res.saldo || res.totalSaldo || res.sisaSaldo || res.totalKas || 0)) || 0;
+            angkaSaldoAwal = Number(res.saldoAwalKas || 0) || 0;
+          }
+        } else if (typeof res === 'string') {
+          angkaSaldo = safeParseNominal(res);
+        }
+
+        cachedSaldoRealtime = angkaSaldo;
+        if (elLbl) elLbl.innerText = 'Rp ' + cachedSaldoRealtime.toLocaleString('id-ID');
+        if (elSub) {
+          elSub.innerText = 'Saldo Awal: Rp ' + angkaSaldoAwal.toLocaleString('id-ID');
+        }
+        hitungSimulasiPencairan();
+      })
+      .withFailureHandler(err => {
+        if (elLbl) elLbl.innerText = 'Rp 0 (Error Server)';
+        console.error("Gagal muat saldo:", err);
+      })
+      .getRealtimeSaldoKas(dbId);
+  }
+
+  function muatDaftarNasabahEksisting() {
+    const dbId = getActiveDbId();
+    if (!dbId) return;
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS") {
+          listNasabahCache = res.nasabahList || [];
+          const select = document.getElementById('fSelectNasabah');
+          if (!select) return;
+          select.innerHTML = '<option value="">-- Nasabah Baru (Input Manual) --</option>';
+          listNasabahCache.forEach(n => {
+            select.innerHTML += `<option value="${n.nik}">${n.namaNasabah} (NIK: ${n.nik})</option>`;
+          });
+        }
+      })
+      .getDaftarNasabah(dbId);
+  }
+
+  function pilihNasabahEksisting(nik) {
+    if (!nik) return;
+    const n = listNasabahCache.find(item => item.nik === nik);
+    if (!n) return;
+
+    document.getElementById('fNik').value = n.nik;
+    document.getElementById('fNama').value = n.namaNasabah;
+    document.getElementById('fWa').value = n.noWa;
+    document.getElementById('fNamaDarurat').value = n.namaDarurat;
+    document.getElementById('fWaDarurat').value = n.waDarurat;
+    document.getElementById('fAlamatKtp').value = n.alamatKtp;
+    document.getElementById('fAlamatDomisili').value = n.alamatDomisili;
+  }
+
+  function toggleJenisAkad(jenis) {
+    const elAdendum = document.getElementById('fAdendum');
+    const rowAdendum = document.getElementById('rowPotAdendum');
+    if (jenis === 'ADENDUM') {
+      elAdendum.value = 'Rp 10.000';
+      elAdendum.removeAttribute('readonly');
+      if (rowAdendum) rowAdendum.style.display = 'flex';
+    } else {
+      elAdendum.value = 'Rp 0';
+      elAdendum.setAttribute('readonly', 'readonly');
+      if (rowAdendum) rowAdendum.style.display = 'none';
+    }
+    hitungSimulasiPencairan();
+  }
+
+  function hitungSimulasiPencairan() {
+    const plafon = safeParseNominal(document.getElementById('fPlafon').value);
+    const bungaInput = document.getElementById('fBunga').value;
+    const bungaPersen = (bungaInput !== '' && !isNaN(bungaInput)) ? Number(bungaInput) : 2.5;
+    const admin = safeParseNominal(document.getElementById('fAdmin').value) || 0;
+    const adendum = safeParseNominal(document.getElementById('fAdendum').value) || 0;
+
+    const nominalBunga = Math.round(plafon * (bungaPersen / 100));
+    let pencairanBersih = Math.max(0, plafon - (nominalBunga + admin + adendum));
+
+    document.getElementById('rPlafon').innerText = 'Rp ' + plafon.toLocaleString('id-ID');
+    document.getElementById('rBungaPersen').innerText = bungaPersen;
+    document.getElementById('rPotBunga').innerText = '- Rp ' + nominalBunga.toLocaleString('id-ID');
+    document.getElementById('rPotAdmin').innerText = '- Rp ' + admin.toLocaleString('id-ID');
+    if (document.getElementById('rPotAdendum')) document.getElementById('rPotAdendum').innerText = '- Rp ' + adendum.toLocaleString('id-ID');
+    document.getElementById('rPencairanBersih').innerText = 'Rp ' + pencairanBersih.toLocaleString('id-ID');
+
+    const boxDefisit = document.getElementById('boxCatatanDefisit');
+    if (boxDefisit) {
+      if (pencairanBersih > cachedSaldoRealtime) {
+        boxDefisit.style.display = 'block';
+      } else {
+        boxDefisit.style.display = 'none';
+      }
+    }
+  }
+
+  function getFormDataAkad() {
+    return {
+      tglAkad: document.getElementById('fTglAkad').value,
+      jenisAkad: document.getElementById('fJenisAkad').value,
+      nik: document.getElementById('fNik').value.trim(),
+      namaNasabah: document.getElementById('fNama').value.trim(),
+      noWa: document.getElementById('fWa').value.trim(),
+      namaDarurat: document.getElementById('fNamaDarurat').value.trim(),
+      waDarurat: document.getElementById('fWaDarurat').value.trim(),
+      alamatKtp: document.getElementById('fAlamatKtp').value.trim(),
+      alamatDomisili: document.getElementById('fAlamatDomisili').value.trim(),
+      namaAgunan: document.getElementById('fAgunan').value.trim(),
+      tipeAgunan: document.getElementById('fTipeAgunan').value.trim(),
+      taksiranPasar: safeParseNominal(document.getElementById('fTaksiran').value),
+      plafon: safeParseNominal(document.getElementById('fPlafon').value),
+      tenorAngka: document.getElementById('fTenorAngka').value,
+      tenorSatuan: document.getElementById('fTenorSatuan').value,
+      bungaPersen: document.getElementById('fBunga').value,
+      adminFee: safeParseNominal(document.getElementById('fAdmin').value),
+      adendumFee: safeParseNominal(document.getElementById('fAdendum').value),
+      catatanDefisit: document.getElementById('fCatatanDefisit') ? document.getElementById('fCatatanDefisit').value.trim() : ''
+    };
+  }
+
+  function bukaModalReviewAkad() {
+    const data = getFormDataAkad();
+    if (!data.namaNasabah || !data.nik || !data.plafon) {
+      if (typeof showToast === 'function') showToast('Lengkapi NIK, Nama Nasabah, dan Plafon Pinjaman!', 'error'); 
+      return;
+    }
+
+    const potBunga = Math.round(data.plafon * (parseFloat(data.bungaPersen) / 100));
+    const cairBersih = Math.max(0, data.plafon - (potBunga + data.adminFee + data.adendumFee));
+
+    const html = `
+      <table style="width:100%; border-collapse:collapse;">
+        <tr><td><b>Jenis Akad:</b></td><td>${data.jenisAkad === 'ADENDUM' ? 'Adendum (Perpanjangan)' : 'Akad Baru'}</td></tr>
+        <tr><td><b>Nama Nasabah:</b></td><td>${data.namaNasabah} (${data.nik})</td></tr>
+        <tr><td><b>No WhatsApp:</b></td><td>${data.noWa}</td></tr>
+        <tr><td><b>Alamat KTP:</b></td><td>${data.alamatKtp || '-'}</td></tr>
+        <tr><td><b>Barang Agunan:</b></td><td>${data.namaAgunan} (${data.tipeAgunan})</td></tr>
+        <tr><td><b>Tenor Pinjaman:</b></td><td>${data.tenorAngka} ${data.tenorSatuan}</td></tr>
+        <tr style="border-top:1px dashed var(--border-color);"><td style="padding-top:6px;"><b>Plafon Utama:</b></td><td style="padding-top:6px;"><b>Rp ${data.plafon.toLocaleString('id-ID')}</b></td></tr>
+        <tr><td>Pot. Bunga (${data.bungaPersen}%):</td><td style="color:#ef4444;">- Rp ${potBunga.toLocaleString('id-ID')}</td></tr>
+        <tr><td>Biaya Admin:</td><td style="color:#ef4444;">- Rp ${data.adminFee.toLocaleString('id-ID')}</td></tr>
+        ${data.adendumFee > 0 ? `<tr><td>Biaya Adendum:</td><td style="color:#ef4444;">- Rp ${data.adendumFee.toLocaleString('id-ID')}</td></tr>` : ''}
+        <tr style="border-top:1px solid var(--border-color); font-size:14px;"><td style="padding-top:6px;"><b>Pencairan Bersih:</b></td><td style="padding-top:6px; color:var(--primary);"><b>Rp ${cairBersih.toLocaleString('id-ID')}</b></td></tr>
+      </table>
+    `;
+
+    document.getElementById('bodyReviewAkad').innerHTML = html;
+    document.getElementById('modalReview').style.display = 'flex';
+  }
+
+  function tutupModalReview() {
+    document.getElementById('modalReview').style.display = 'none';
+  }
+
+  function cetakNotaPratinjau() {
+    cetakStrukNotaGadai(getFormDataAkad());
+  }
+
+  function eksekusiSimpanFinal() {
+    tutupModalReview();
+    const dbId = getActiveDbId();
+    if (!dbId) {
+      if (typeof showToast === 'function') showToast('ID Database Toko tidak valid!', 'error');
+      return;
+    }
+    const form = getFormDataAkad();
+
+    if (typeof showToast === 'function') showToast('⏳ Menyimpan transaksi & mencatat jurnal...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS") {
+          if (typeof showToast === 'function') showToast(res.pesan, 'success');
+          
+          form.idTrx = res.idTrx;
+          form.kodeTagihan = res.kodeTagihan;
+          cetakStrukNotaGadai(form);
+
+          document.getElementById('fNama').value = '';
+          document.getElementById('fNik').value = '';
+          document.getElementById('fPlafon').value = '';
+          muatDaftarNasabahEksisting();
+          muatSaldoRealtimeInput();
+        } else if (res && res.status === "DEFICIT_WARNING") {
+          if (typeof showToast === 'function') showToast(res.pesan, 'error');
+          document.getElementById('boxCatatanDefisit').style.display = 'block';
+        } else {
+          if (typeof showToast === 'function') showToast(res ? res.pesan : 'Gagal menyimpan', 'error');
+        }
+      })
+      .simpanTransaksiBaru(dbId, form);
+  }
+
+  function cetakStrukNotaGadai(d) {
+    const tokoName = (typeof sessionUser !== 'undefined' && sessionUser && sessionUser.namaToko) ? sessionUser.namaToko : (sessionStorage.getItem('kg_toko') || "KU-GADAI PRO");
+    const logoUrl = (typeof sessionUser !== 'undefined' && sessionUser && sessionUser.logoUrl) ? sessionUser.logoUrl : (sessionStorage.getItem('kg_logo') || "");
+
+    const potBunga = Math.round((d.plafon || 0) * (parseFloat(d.bungaPersen || 2.5) / 100));
+    const cairBersih = Math.max(0, (d.plafon || 0) - (potBunga + (d.adminFee || 0) + (d.adendumFee || 0)));
+    const nowStr = new Date().toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'medium' });
+
+    let logoHtml = '';
+    if (logoUrl && logoUrl.trim() !== "") {
+      logoHtml = `<img src="${logoUrl}" style="max-height: 65px; max-width: 140px; object-fit: contain; margin-bottom: 6px;" alt="Logo Perusahaan">`;
+    }
+
+    let riwayatHtml = '';
+    if (d.riwayatBayar && d.riwayatBayar.length > 0) {
+      d.riwayatBayar.forEach(h => {
+        riwayatHtml += `
+          <tr>
+            <td>${h.idJurnal}</td>
+            <td>${h.tanggal}</td>
+            <td>${h.kategori}</td>
+            <td>${h.keterangan}</td>
+            <td style="text-align:right;">Rp ${Number(h.jumlah).toLocaleString('id-ID')}</td>
+          </tr>
+        `;
+      });
+    } else {
+      riwayatHtml = '<tr><td colspan="5" style="text-align:center; color:#94a3b8;">Belum ada riwayat pembayaran / perpanjangan.</td></tr>';
+    }
+
+    const printWin = window.open('', '_blank', 'width=850,height=1100');
+    printWin.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Surat Perjanjian Akad Gadai - ${d.namaNasabah}</title>
+        <style>
+          @page { size: A4; margin: 15mm; }
+          body { font-family: 'Times New Roman', Times, serif; font-size: 11pt; color: #000; line-height: 1.4; margin: 0; padding: 0; }
+          .kop-container { text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 15px; }
+          .store-name { font-size: 20pt; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+          .store-sub { font-size: 10pt; font-style: italic; color: #333; }
+          .doc-title { text-align: center; font-size: 14pt; font-weight: bold; text-decoration: underline; margin-bottom: 15px; text-transform: uppercase; }
+          .table-info { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10.5pt; }
+          .table-info td { padding: 4px 6px; vertical-align: top; }
+          .section-head { font-weight: bold; text-transform: uppercase; border-bottom: 1px solid #000; padding-bottom: 2px; margin-top: 12px; margin-bottom: 6px; font-size: 11pt; }
+          .table-data { width: 100%; border-collapse: collapse; margin-top: 6px; margin-bottom: 12px; font-size: 10pt; }
+          .table-data th, .table-data td { border: 1px solid #000; padding: 5px 8px; text-align: left; }
+          .table-data th { background-color: #f2f2f2; text-align: center; font-weight: bold; }
+          .syarat-box { border: 1px solid #000; padding: 8px 12px; font-size: 8.5pt; margin-top: 10px; margin-bottom: 20px; line-height: 1.3; }
+          .syarat-box ol { margin: 0; padding-left: 18px; }
+          .signature-table { width: 100%; margin-top: 25px; border-collapse: collapse; text-align: center; }
+          .signature-table td { width: 50%; vertical-align: top; height: 80px; }
+          .watermark-footer { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; font-size: 8pt; color: #666; border-top: 1px dotted #ccc; padding-top: 4px; }
+        </style>
+      </head>
+      <body>
+
+        <div class="kop-container">
+          ${logoHtml}
+          <div class="store-name">${tokoName}</div>
+          <div class="store-sub">Layanan Penyaluran Gadai & Sistem Informasi Akuntansi Terintegrasi</div>
+          <div style="font-size:9pt; margin-top:3px;">Bukti Sah Kepemilikan Transaksi & Perjanjian Gadai Legal</div>
+        </div>
+
+        <div class="doc-title">SURAT PERJANJIAN AKAD GADAI (SURAT BUKTI GADAI)</div>
+
+        <table class="table-info">
+          <tr>
+            <td style="width:18%;"><b>ID Transaksi</b></td>
+            <td style="width:32%;">: <b>${d.idTrx || '-'}</b></td>
+            <td style="width:18%;"><b>Kode Tagihan</b></td>
+            <td style="width:32%;">: <b style="color:#0284c7;">${d.kodeTagihan || '-'}</b></td>
+          </tr>
+          <tr>
+            <td><b>Tanggal Realisasi</b></td>
+            <td>: ${d.tglAkad || nowStr}</td>
+            <td><b>Jatuh Tempo</b></td>
+            <td>: <b style="color:#c53030;">${d.tglJatuhTempoStr || d.tenorAngka + ' ' + d.tenorSatuan}</b></td>
+          </tr>
+        </table>
+
+        <div class="section-head">I. IDENTITAS LENGKAP NASABAH (PIHAK KEDUA)</div>
+        <table class="table-info">
+          <tr><td style="width:22%;">Nama Lengkap</td><td style="width:78%;">: <b>${d.namaNasabah || '-'}</b></td></tr>
+          <tr><td>NIK KTP (16 Digit)</td><td>: <b>${d.nik || '-'}</b></td></tr>
+          <tr><td>Nomor WhatsApp</td><td>: <b>${d.noWa || '-'}</b></td></tr>
+          <tr><td>Kontak Darurat</td><td>: ${d.namaDarurat || '-'} (${d.waDarurat || '-'})</td></tr>
+          <tr><td>Alamat KTP</td><td>: ${d.alamatKtp || '-'}</td></tr>
+          <tr><td>Alamat Domisili</td><td>: ${d.alamatDomisili || d.alamatKtp || '-'}</td></tr>
+        </table>
+
+        <div class="section-head">II. RINCIAN BARANG AGUNAN & BIAYA PINJAMAN</div>
+        <table class="table-info">
+          <tr><td style="width:22%;">Barang Agunan</td><td style="width:78%;">: <b>${d.namaAgunan || '-'}</b> (${d.tipeAgunan || '-'})</td></tr>
+          <tr><td>Taksiran Pasar</td><td>: Rp ${Number(d.taksiranPasar || 0).toLocaleString('id-ID')}</td></tr>
+          <tr><td>Plafon Utama</td><td>: <b>Rp ${Number(d.plafon || 0).toLocaleString('id-ID')}</b></td></tr>
+          <tr><td>Sewa Modal (Bunga)</td><td>: ${d.bungaPersen || 2.5}% (- Rp ${potBunga.toLocaleString('id-ID')})</td></tr>
+          <tr><td>Biaya Administrasi</td><td>: - Rp ${Number(d.adminFee || 0).toLocaleString('id-ID')}</td></tr>
+          ${d.adendumFee > 0 ? `<tr><td>Biaya Adendum</td><td>: - Rp ${Number(d.adendumFee).toLocaleString('id-ID')}</td></tr>` : ''}
+          <tr style="font-size:12pt; font-weight:bold;"><td>PENCAIRAN BERSIH</td><td>: Rp ${cairBersih.toLocaleString('id-ID')}</td></tr>
+        </table>
+
+        <div class="section-head">III. RIWAYAT TRANSAKSI PEMBAYARAN / PERPANJANGAN</div>
+        <table class="table-data">
+          <thead>
+            <tr>
+              <th>ID Jurnal</th>
+              <th>Tanggal</th>
+              <th>Kategori</th>
+              <th>Keterangan Operasional</th>
+              <th>Nominal (Rp)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${riwayatHtml}
+          </tbody>
+        </table>
+
+        <div class="syarat-box">
+          <b>KETENTUAN & SYARAT LEGALITAS GADAI:</b>
+          <ol>
+            <li>Pihak Kedua menyerahkan barang agunan dalam keadaan baik dan menjamin kepemilikan sah barang tersebut.</li>
+            <li>Apabila hingga tanggal jatuh tempo tidak dilakukan pelunasan atau perpanjangan, Pihak Pertama berhak memberlakukan ketentuan sesuai prosedur operasional toko.</li>
+            <li>Surat Bukti Gadai ini merupakan bukti sah transaksi pengambilan/pelunasan barang agunan.</li>
+          </ol>
+        </div>
+
+        <table class="signature-table">
+          <tr>
+            <td>
+              Pihak Pertama (Pengelola Gadai),<br><br><br><br>
+              <b>( _________________________ )</b><br>
+              Admin Toko
+            </td>
+            <td>
+              Pihak Kedua (Penerima Pinjaman),<br><br><br><br>
+              <b>( ${d.namaNasabah || '_________________________'} )</b><br>
+              Nasabah / Pemilik Agunan
+            </td>
+          </tr>
+        </table>
+
+        <div class="watermark-footer">
+          Dicetak Resmi oleh Sistem KU-GADAI Pro pada ${nowStr}
+        </div>
+
+      </body>
+      </html>
+    `);
+    printWin.document.close();
+    printWin.focus();
+    setTimeout(() => { printWin.print(); }, 600);
+  }
+</script>

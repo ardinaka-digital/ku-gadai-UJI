@@ -1,0 +1,516 @@
+<!--
+============================================================================
+FILE          : view_adm_daftar.html
+MODULE        : Monitoring Pinjaman, Edit, Cetak Surat Akad A4 Full Data & Email
+DEVELOPER     : ardinakadigital@gmail.com
+============================================================================
+-->
+<div id="sub-daftar" class="tab-content">
+  <div class="stats-grid">
+    <div class="stat-card"><h3>Total Plafon Aktif</h3><p id="statPlafon">Rp 0</p></div>
+    <div class="stat-card"><h3>Pendapatan Admin</h3><p id="statAdmin" style="color:#38bdf8;">Rp 0</p></div>
+    <div class="stat-card"><h3>Potensi Bunga</h3><p id="statBunga" style="color:var(--primary);">Rp 0</p></div>
+    <div class="stat-card"><h3>Pinjaman Aktif</h3><p id="statAktif" style="color:#f59e0b;">0</p></div>
+  </div>
+
+  <div class="card-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+      <h2><i class="fa-solid fa-list-check"></i> Monitoring Pinjaman & Jatuh Tempo</h2>
+      <input type="text" id="fCariNik" placeholder="🔍 Cari NIK / Nama Nasabah / TRX..." class="form-control-a" style="width:280px;" onkeyup="filterTabelNik(this.value)">
+    </div>
+
+    <div style="overflow-x:auto;">
+      <table class="table-gadai">
+        <thead>
+          <tr>
+            <th>ID & Tagihan</th>
+            <th>Nama Nasabah & NIK</th>
+            <th>Agunan</th>
+            <th>Plafon & Cair</th>
+            <th>Periode Akad</th>
+            <th>Status</th>
+            <th>Aksi & Cetak</th>
+          </tr>
+        </thead>
+        <tbody id="trxTable">
+          <tr><td colspan="7" style="text-align:center; padding:20px;">⏳ Memuat data pinjaman toko...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDIT TRANSAKSI PROFESIONAL -->
+<div id="modalEditTrx" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); width:92%; max-width:550px; padding:24px; border-radius:16px; border:1px solid var(--border-color); max-height:90vh; overflow-y:auto; box-shadow:0 10px 30px rgba(0,0,0,0.5);">
+    <h3 style="color:#38bdf8; margin-bottom:16px; font-size:16px; border-bottom:1px solid var(--border-color); padding-bottom:10px; display:flex; align-items:center; gap:8px;">
+      <i class="fa-solid fa-pen-to-square"></i> Edit Data Transaksi Pinjaman
+    </h3>
+    
+    <input type="hidden" id="eRowNum">
+    <input type="hidden" id="eIdTrx">
+
+    <div class="form-group-a">
+      <label>Nama Nasabah</label>
+      <input type="text" id="eNama" class="form-control-a">
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+      <div class="form-group-a">
+        <label>NIK Nasabah</label>
+        <input type="text" id="eNik" class="form-control-a">
+      </div>
+      <div class="form-group-a">
+        <label>No WA Nasabah</label>
+        <input type="text" id="eWa" class="form-control-a">
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+      <div class="form-group-a">
+        <label>Barang Agunan</label>
+        <input type="text" id="eAgunan" class="form-control-a">
+      </div>
+      <div class="form-group-a">
+        <label>Tipe Agunan</label>
+        <input type="text" id="eTipe" class="form-control-a">
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+      <div class="form-group-a">
+        <label>Taksiran Pasar (Rp)</label>
+        <input type="text" id="eTaksiran" class="form-control-a" oninput="formatCurrencyInput(this)">
+      </div>
+      <div class="form-group-a">
+        <label>Plafon Pinjaman (Rp)</label>
+        <input type="text" id="ePlafon" class="form-control-a" oninput="formatCurrencyInput(this)">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:15px;">
+      <button onclick="document.getElementById('modalEditTrx').style.display='none'" style="padding:12px; background:transparent; border:1px solid var(--border-color); border-radius:10px; color:var(--text-muted); font-weight:bold; cursor:pointer;">
+        Batal
+      </button>
+      <button onclick="eksekusiSimpanEditTrx()" style="padding:12px; background:#0284c7; border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer;">
+        <i class="fa-solid fa-floppy-disk"></i> Simpan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CICIL / PELUNASAN PROFESIONAL -->
+<div id="modalCicil" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); width:92%; max-width:480px; padding:24px; border-radius:16px; border:1px solid var(--border-color); box-shadow:0 10px 30px rgba(0,0,0,0.5);">
+    <h3 style="color:var(--primary); margin-bottom:12px; font-size:16px; border-bottom:1px solid var(--border-color); padding-bottom:10px; display:flex; align-items:center; gap:8px;">
+      <i class="fa-solid fa-coins"></i> Input Cicilan / Pelunasan Pinjaman
+    </h3>
+    
+    <div id="lblCicilInfo" style="background:var(--bg-inner); padding:12px; border-radius:10px; border:1px solid var(--border-color); font-size:12px; color:var(--text-main); margin-bottom:14px; line-height:1.5;"></div>
+
+    <input type="hidden" id="cRowNum">
+    <input type="hidden" id="cMaxPlafon">
+
+    <div style="display:flex; gap:8px; margin-bottom:14px;">
+      <button type="button" class="btn-action" style="flex:1; padding:8px; background:var(--primary); color:white;" onclick="setModePembayaran('LUNAS')">⚡ Langsung Pelunasan</button>
+      <button type="button" class="btn-action" style="flex:1; padding:8px; background:#8b5cf6; color:white;" onclick="setModePembayaran('CICIL')">📝 Cicil Sebagian</button>
+    </div>
+
+    <div class="form-group-a">
+      <label>Bayar Cicilan Pokok (Rp)</label>
+      <input type="text" id="cNominalPokok" class="form-control-a" placeholder="Rp 0" oninput="formatCurrencyInput(this); hitungKalkulasiCicilan();">
+    </div>
+    <div class="form-group-a">
+      <label>Bayar Bunga (Rp)</label>
+      <input type="text" id="cNominalBunga" class="form-control-a" placeholder="Rp 0" oninput="formatCurrencyInput(this)">
+    </div>
+    <div class="form-group-a">
+      <label>Catatan Operasional</label>
+      <input type="text" id="cCatatan" class="form-control-a" placeholder="Contoh: Cicil Ke-1 / Pelunasan">
+    </div>
+
+    <div id="boxSisaPlafonLive" style="margin-top:10px; font-size:12px; text-align:right; color:var(--text-muted);">
+      Sisa Plafon Setelah Pembayaran: <b id="lblSisaPlafonLive" style="color:var(--primary);">Rp 0</b>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:16px;">
+      <button onclick="document.getElementById('modalCicil').style.display='none'" style="padding:12px; background:transparent; border:1px solid var(--border-color); border-radius:10px; color:var(--text-muted); font-weight:bold; cursor:pointer;">
+        Batal
+      </button>
+      <button onclick="eksekusiSimpanCicilan()" style="padding:12px; background:var(--primary); border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer;">
+        <i class="fa-solid fa-floppy-disk"></i> Simpan Transaksi
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL POPUP SELESAI & CETAK A4 -->
+<div id="modalSelesaiOpsi" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.75); z-index:100000; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); width:90%; max-width:420px; padding:24px; border-radius:16px; border:1px solid var(--border-accent); text-align:center; box-shadow:0 10px 30px rgba(0,0,0,0.6);">
+    <div style="font-size:42px; color:var(--primary); margin-bottom:10px;"><i class="fa-solid fa-circle-check"></i></div>
+    <h3 style="font-size:16px; color:var(--text-main); margin-bottom:8px;">Pembayaran Berhasil Dicatat!</h3>
+    <p id="lblDetailSelesai" style="font-size:12px; color:var(--text-muted); margin-bottom:20px; line-height:1.5;"></p>
+    
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button onclick="eksekusiCetakDanSelesai()" style="padding:12px; background:#0284c7; border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer; font-size:13px; display:flex; align-items:center; justify-content:center; gap:8px;">
+        <i class="fa-solid fa-print"></i> CETAK NOTA A4 & SELESAI
+      </button>
+      <button onclick="tutupModalSelesai()" style="padding:12px; background:var(--bg-inner); border:1px solid var(--border-color); border-radius:10px; color:var(--text-main); font-weight:bold; cursor:pointer; font-size:13px;">
+        <i class="fa-solid fa-check"></i> SELESAI
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL KIRIM EMAIL -->
+<div id="modalEmail" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); width:90%; max-width:450px; padding:20px; border-radius:16px; border:1px solid var(--border-color);">
+    <h3 style="color:#3b82f6; margin-bottom:12px; font-size:15px; border-bottom:1px solid var(--border-color); padding-bottom:8px;">
+      <i class="fa-solid fa-envelope"></i> Kirim Surat Akad Transaksi via Email
+    </h3>
+    
+    <div class="form-group-a">
+      <label>Alamat Email Penerima</label>
+      <input type="email" id="mEmailTarget" class="form-control-a" placeholder="contoh: nasabah@gmail.com">
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:15px;">
+      <button onclick="document.getElementById('modalEmail').style.display='none'" style="padding:10px; background:transparent; border:1px solid var(--border-color); border-radius:8px; color:var(--text-muted); font-weight:bold; cursor:pointer;">Batal</button>
+      <button onclick="eksekusiKirimEmailStruk()" style="padding:10px; background:#3b82f6; border:none; border-radius:8px; color:white; font-weight:bold; cursor:pointer;">
+        <i class="fa-solid fa-paper-plane"></i> Kirim Email
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let cacheTransactions = [];
+  let lastDataNotaHasil = null;
+  let selectedTrxEmail = null;
+
+  function muatDataDashboardAdmin() {
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    const tbody = document.getElementById('trxTable');
+
+    if (!dbId) {
+      if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">⚠️ ID Database tidak ditemukan. Silakan login ulang.</td></tr>';
+      return;
+    }
+
+    if (tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px;">⏳ Memuat data pinjaman toko...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS") {
+          cacheTransactions = res.transactions || [];
+          renderTabelGadai(cacheTransactions);
+        } else {
+          const msg = res ? res.pesan : 'Gagal memuat data dari spreadsheet toko.';
+          if (typeof showToast === 'function') showToast(msg, 'error');
+          if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">❌ ${msg}</td></tr>`;
+        }
+      })
+      .withFailureHandler(err => {
+        const msg = err ? err.message : 'Error koneksi server Google Apps Script';
+        if (typeof showToast === 'function') showToast(msg, 'error');
+        if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:20px; color:#ef4444;">❌ Error Server: ${msg}</td></tr>`;
+      })
+      .getTransaksiToko(dbId);
+  }
+
+  function filterTabelNik(keyword) {
+    const cleanKeyword = String(keyword || '').toLowerCase().trim();
+    if (!cleanKeyword) {
+      renderTabelGadai(cacheTransactions);
+      return;
+    }
+    const filtered = cacheTransactions.filter(t => 
+      (t.namaNasabah && String(t.namaNasabah).toLowerCase().includes(cleanKeyword)) ||
+      (t.nik && String(t.nik).toLowerCase().includes(cleanKeyword)) ||
+      (t.idTrx && String(t.idTrx).toLowerCase().includes(cleanKeyword)) ||
+      (t.kodeTagihan && String(t.kodeTagihan).toLowerCase().includes(cleanKeyword))
+    );
+    renderTabelGadai(filtered);
+  }
+
+  function renderTabelGadai(list) {
+    const tbody = document.getElementById('trxTable');
+    if (!tbody) return;
+
+    if (!list || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:var(--text-muted);">Belum ada data transaksi pinjaman toko.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '';
+    let totalPlafon = 0; let totalAdmin = 0; let totalBunga = 0; let countAktif = 0;
+
+    list.forEach((t) => {
+      const plafon = Number(t.plafon) || 0;
+      const cairBersih = Number(t.pencairanBersih) || 0;
+
+      if (t.status === 'Aktif') {
+        totalPlafon += plafon;
+        totalAdmin += Number(t.adminFee) || 0;
+        totalBunga += Number(t.nominalBunga) || 0;
+        countAktif++;
+      }
+
+      let badge = `<span class="badge-aktif">${t.status}</span>`;
+      if (t.isHMinus1) badge = `<span class="badge-h1">⚠️ H-1 Jatuh Tempo</span>`;
+      else if (t.status === 'Lunas') badge = `<span class="badge-lunas">LUNAS</span>`;
+
+      const actionBtns = (t.status === 'Aktif') ? `
+        <button class="btn-action btn-extend" onclick="verifikasiAct(${t.rowNum}, 'Perpanjang')">+ Perpanjang</button>
+        <button class="btn-action btn-pay" onclick="verifikasiAct(${t.rowNum}, 'Lunas')">Tebus Pokok</button>
+        <button class="btn-action" style="background:#8b5cf6; color:white;" onclick="bukaModalCicil('${t.idTrx}')">💵 Cicil / Edit</button>
+      ` : '-';
+
+      tbody.innerHTML += `
+        <tr>
+          <td><b>${t.idTrx}</b><br><small style="color:var(--primary);">${t.kodeTagihan}</small></td>
+          <td><b>${t.namaNasabah}</b><br><small style="color:var(--text-muted);">NIK: ${t.nik}</small></td>
+          <td><b>${t.namaAgunan}</b> (${t.tipeAgunan})</td>
+          <td><b>Rp ${plafon.toLocaleString('id-ID')}</b><br><small style="color:var(--primary);">Cair: Rp ${cairBersih.toLocaleString('id-ID')}</small></td>
+          <td><small>Akad: ${t.tglAkadStr}</small><br><b style="color:#ef4444;">Jatuh Tempo: ${t.tglJatuhTempoStr}</b></td>
+          <td>${badge}</td>
+          <td>
+            ${actionBtns}
+            <div style="margin-top:6px; display:flex; gap:4px; flex-wrap:wrap;">
+              <button class="btn-action" style="background:#0284c7; color:white;" onclick="cetakStrukRow('${t.idTrx}')" title="Cetak Surat Perjanjian A4"><i class="fa-solid fa-print"></i> Cetak A4</button>
+              <button class="btn-action" style="background:#0369a1; color:white;" onclick="bukaModalEditTrx('${t.idTrx}')" title="Edit Transaksi"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
+              <button class="btn-action" style="background:#3b82f6; color:white;" onclick="bukaModalEmail('${t.idTrx}')" title="Kirim Email"><i class="fa-solid fa-envelope"></i> Email</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    });
+
+    const elPlafon = document.getElementById('statPlafon');
+    const elAdmin = document.getElementById('statAdmin');
+    const elBunga = document.getElementById('statBunga');
+    const elAktif = document.getElementById('statAktif');
+
+    if (elPlafon) elPlafon.innerText = 'Rp ' + totalPlafon.toLocaleString('id-ID');
+    if (elAdmin) elAdmin.innerText = 'Rp ' + totalAdmin.toLocaleString('id-ID');
+    if (elBunga) elBunga.innerText = 'Rp ' + totalBunga.toLocaleString('id-ID');
+    if (elAktif) elAktif.innerText = countAktif;
+  }
+
+  function verifikasiAct(rowNum, jenis) {
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    if (typeof showToast === 'function') showToast('⏳ Memproses verifikasi...', 'info');
+    
+    google.script.run
+      .withSuccessHandler(res => {
+        if (typeof showToast === 'function') showToast(res.pesan, res.status === 'SUCCESS' ? 'success' : 'error');
+        muatDataDashboardAdmin();
+      })
+      .verifikasiPembayaran(dbId, rowNum, jenis);
+  }
+
+  function bukaModalCicil(idTrx) {
+    const t = cacheTransactions.find(item => item.idTrx === idTrx);
+    if (!t) return;
+
+    document.getElementById('cRowNum').value = t.rowNum;
+    document.getElementById('cMaxPlafon').value = t.plafon;
+    document.getElementById('lblCicilInfo').innerHTML = `Transkasi: <b>${t.idTrx}</b> (${t.namaNasabah})<br>Sisa Plafon Pokok Saat Ini: <b style="color:var(--primary); font-size:14px;">Rp ${Number(t.plafon).toLocaleString('id-ID')}</b>`;
+    
+    document.getElementById('cNominalPokok').value = '';
+    document.getElementById('cNominalBunga').value = 'Rp ' + Number(t.nominalBunga).toLocaleString('id-ID');
+    document.getElementById('cCatatan').value = 'Cicil Pokok & Bunga';
+    
+    hitungKalkulasiCicilan();
+    document.getElementById('modalCicil').style.display = 'flex';
+  }
+
+  function setModePembayaran(mode) {
+    const maxPlafon = Number(document.getElementById('cMaxPlafon').value) || 0;
+    if (mode === 'LUNAS') {
+      document.getElementById('cNominalPokok').value = 'Rp ' + maxPlafon.toLocaleString('id-ID');
+      document.getElementById('cCatatan').value = 'Pelunasan 100% Pokok';
+    } else {
+      document.getElementById('cNominalPokok').value = '';
+      document.getElementById('cCatatan').value = 'Cicil Pokok';
+    }
+    hitungKalkulasiCicilan();
+  }
+
+  function hitungKalkulasiCicilan() {
+    const maxPlafon = Number(document.getElementById('cMaxPlafon').value) || 0;
+    const bayarPokok = parseNominal(document.getElementById('cNominalPokok').value);
+    const sisa = Math.max(0, maxPlafon - bayarPokok);
+    
+    document.getElementById('lblSisaPlafonLive').innerText = 'Rp ' + sisa.toLocaleString('id-ID');
+  }
+
+  function eksekusiSimpanCicilan() {
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    const rowNum = document.getElementById('cRowNum').value;
+    const pok = parseNominal(document.getElementById('cNominalPokok').value);
+    const bung = parseNominal(document.getElementById('cNominalBunga').value);
+    const cat = document.getElementById('cCatatan').value.trim();
+
+    if (pok <= 0 && bung <= 0) {
+      if (typeof showToast === 'function') showToast('Nominal cicilan pokok atau bunga harus lebih dari 0!', 'error'); 
+      return;
+    }
+
+    if (typeof showToast === 'function') showToast('⏳ Mencatat cicilan pinjaman...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        document.getElementById('modalCicil').style.display = 'none';
+        if (res && res.status === "SUCCESS") {
+          lastDataNotaHasil = res.dataNota;
+          tampilkanModalSelesai(res.pesan);
+          muatDataDashboardAdmin();
+        } else {
+          if (typeof showToast === 'function') showToast(res ? res.pesan : 'Gagal mencatat cicilan', 'error');
+        }
+      })
+      .bayarCicilanPinjaman(dbId, rowNum, pok, bung, cat);
+  }
+
+  function tampilkanModalSelesai(msg) {
+    document.getElementById('lblDetailSelesai').innerText = msg;
+    document.getElementById('modalSelesaiOpsi').style.display = 'flex';
+  }
+
+  function tutupModalSelesai() {
+    document.getElementById('modalSelesaiOpsi').style.display = 'none';
+  }
+
+  function eksekusiCetakDanSelesai() {
+    tutupModalSelesai();
+    if (lastDataNotaHasil && lastDataNotaHasil.idTrx) {
+      cetakStrukRow(lastDataNotaHasil.idTrx);
+    }
+  }
+
+  function bukaModalEditTrx(idTrx) {
+    const t = cacheTransactions.find(item => item.idTrx === idTrx);
+    if (!t) return;
+
+    document.getElementById('eRowNum').value = t.rowNum;
+    document.getElementById('eIdTrx').value = t.idTrx;
+    document.getElementById('eNama').value = t.namaNasabah;
+    document.getElementById('eNik').value = t.nik;
+    document.getElementById('eWa').value = t.noWa;
+    document.getElementById('eAgunan').value = t.namaAgunan;
+    document.getElementById('eTipe').value = t.tipeAgunan;
+    document.getElementById('eTaksiran').value = 'Rp ' + Number(t.taksiranPasar).toLocaleString('id-ID');
+    document.getElementById('ePlafon').value = 'Rp ' + Number(t.plafon).toLocaleString('id-ID');
+
+    document.getElementById('modalEditTrx').style.display = 'flex';
+  }
+
+  function eksekusiSimpanEditTrx() {
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    const form = {
+      rowNum: document.getElementById('eRowNum').value,
+      idTrx: document.getElementById('eIdTrx').value,
+      namaNasabah: document.getElementById('eNama').value.trim(),
+      nik: document.getElementById('eNik').value.trim(),
+      noWa: document.getElementById('eWa').value.trim(),
+      namaAgunan: document.getElementById('eAgunan').value.trim(),
+      tipeAgunan: document.getElementById('eTipe').value.trim(),
+      taksiranPasar: parseNominal(document.getElementById('eTaksiran').value),
+      plafon: parseNominal(document.getElementById('ePlafon').value)
+    };
+
+    if (typeof showToast === 'function') showToast('⏳ Perbarui transaksi...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        if (typeof showToast === 'function') showToast(res.pesan, res.status === 'SUCCESS' ? 'success' : 'error');
+        document.getElementById('modalEditTrx').style.display = 'none';
+        muatDataDashboardAdmin();
+      })
+      .editTransaksiToko(dbId, form);
+  }
+
+  function bukaModalEmail(idTrx) {
+    selectedTrxEmail = cacheTransactions.find(item => item.idTrx === idTrx);
+    if (!selectedTrxEmail) return;
+
+    document.getElementById('mEmailTarget').value = '';
+    document.getElementById('modalEmail').style.display = 'flex';
+  }
+
+  function eksekusiKirimEmailStruk() {
+    if (!selectedTrxEmail) return;
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    const targetEmail = document.getElementById('mEmailTarget').value.trim();
+    if (!targetEmail || targetEmail.indexOf('@') === -1) {
+      if (typeof showToast === 'function') showToast('Masukkan email yang valid!', 'error'); 
+      return;
+    }
+
+    const tokoName = (typeof sessionUser !== 'undefined' && sessionUser.namaToko) ? sessionUser.namaToko : "KU-GADAI PRO";
+    const plafonVal = Number(selectedTrxEmail.plafon) || 0;
+    const cairVal = Number(selectedTrxEmail.pencairanBersih) || 0;
+    const subject = `[SURAT PERJANJIAN AKAD GADAI] Transaksi ${selectedTrxEmail.idTrx} - ${tokoName}`;
+    const bodyHtml = `
+      <div style="font-family:Arial,sans-serif; padding:20px; border:1px solid #ddd; max-width:600px; margin:0 auto; border-radius:10px;">
+        <h2 style="color:#059669; text-align:center; margin-bottom:5px;">${tokoName.toUpperCase()}</h2>
+        <p style="text-align:center; color:#666; font-size:12px; margin-top:0;">Surat Perjanjian & Bukti Akad Gadai Resmi</p>
+        <hr style="border:none; border-top:1px dashed #ccc;">
+        <p><b>ID Transaksi:</b> ${selectedTrxEmail.idTrx} (Kode Tagihan: ${selectedTrxEmail.kodeTagihan})</p>
+        <p><b>Nama Nasabah:</b> ${selectedTrxEmail.namaNasabah}</p>
+        <p><b>NIK (KTP):</b> ${selectedTrxEmail.nik}</p>
+        <p><b>No WhatsApp:</b> ${selectedTrxEmail.noWa}</p>
+        <p><b>Barang Agunan:</b> ${selectedTrxEmail.namaAgunan} (${selectedTrxEmail.tipeAgunan})</p>
+        <p><b>Plafon Utama:</b> Rp ${plafonVal.toLocaleString('id-ID')}</p>
+        <p><b>Pencairan Bersih:</b> Rp ${cairVal.toLocaleString('id-ID')}</p>
+        <p><b>Jatuh Tempo:</b> ${selectedTrxEmail.tglJatuhTempoStr}</p>
+        <hr style="border:none; border-top:1px dashed #ccc;">
+        <p style="font-size:11px; color:#888; text-align:center; font-style:italic;">Dokumen resmi diterbitkan dari sistem Ku-Gadai By Ardinaka Digital</p>
+      </div>
+    `;
+
+    if (typeof showToast === 'function') showToast('⏳ Mengirim email struk...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        if (typeof showToast === 'function') showToast(res.pesan, res.status === 'SUCCESS' ? 'success' : 'error');
+        document.getElementById('modalEmail').style.display = 'none';
+      })
+      .withFailureHandler(err => {
+        if (typeof showToast === 'function') showToast('Gagal mengirim email: ' + err.message, 'error');
+      })
+      .kirimEmailNotaStruk(dbId, targetEmail, subject, bodyHtml);
+  }
+
+  function cetakStrukRow(idTrx) {
+    const t = cacheTransactions.find(item => item.idTrx === idTrx);
+    if (!t) { 
+      if (typeof showToast === 'function') showToast('Data transaksi tidak ditemukan!', 'error'); 
+      return; 
+    }
+
+    if (typeof cetakStrukNotaGadai === 'function') {
+      const tenorParts = (t.tenorLabel || '7 Hari').split(' ');
+      cetakStrukNotaGadai({
+        idTrx: t.idTrx,
+        kodeTagihan: t.kodeTagihan,
+        tglAkad: t.tglAkadStr,
+        tglJatuhTempoStr: t.tglJatuhTempoStr,
+        namaNasabah: t.namaNasabah || '-',
+        nik: t.nik || '-',
+        noWa: t.noWa || '-',
+        namaDarurat: t.namaDarurat || '-',
+        waDarurat: t.waDarurat || '-',
+        alamatKtp: t.alamatKtp || '-',
+        alamatDomisili: t.alamatDomisili || '-',
+        namaAgunan: t.namaAgunan || '-',
+        tipeAgunan: t.tipeAgunan || '-',
+        taksiranPasar: Number(t.taksiranPasar) || 0,
+        tenorAngka: tenorParts[0] || '7',
+        tenorSatuan: tenorParts[1] || 'Hari',
+        plafon: Number(t.plafon) || 0,
+        bungaPersen: t.bungaPersen || 2.5,
+        adminFee: Number(t.adminFee) || 0,
+        adendumFee: Number(t.adendumFee) || 0,
+        riwayatBayar: t.riwayatBayar || []
+      });
+    } else {
+      if (typeof showToast === 'function') showToast('Fungsi cetak nota belum siap!', 'error');
+    }
+  }
+</script>

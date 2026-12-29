@@ -1,0 +1,1147 @@
+<!--
+============================================================================
+FILE        : view_dev.html
+MODULE      : Control Center Developer Pro (Nota Digital, SaaS, DP Support, Log Riwayat & Approval Reset Password)
+DEVELOPER   : ardinakadigital@gmail.com
+============================================================================
+-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<style>
+  .dev-layout { padding: 25px; }
+  .container-dev { max-width: 1280px; margin: auto; background: var(--bg-card); padding: 25px; border-radius: 18px; border: 1px solid var(--border-color); box-shadow: 0 10px 30px var(--shadow-color); }
+  .header-dev { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; flex-wrap: wrap; gap: 12px; }
+  
+  .dev-tabs-bar { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid var(--border-color); padding-bottom: 8px; flex-wrap: wrap; }
+  .tab-dev-btn { padding: 10px 18px; background: var(--bg-inner); border: 1px solid var(--border-color); color: var(--text-muted); border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s ease; }
+  .tab-dev-btn.active { background: var(--primary); color: white; border-color: var(--primary); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); }
+
+  .dev-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+  .dev-stat-card { background: var(--bg-inner); padding: 16px; border-radius: 12px; border: 1px solid var(--border-color); transition: transform 0.2s; }
+  .dev-stat-card:hover { transform: translateY(-2px); }
+  .dev-stat-card h4 { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px; }
+  .dev-stat-card p { font-size: 22px; font-weight: 800; color: var(--primary); }
+
+  .dev-search-bar { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; background: var(--bg-inner); padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-color); }
+  .dev-search-bar input { background: transparent; border: none; outline: none; color: var(--text-main); width: 100%; font-size: 13px; }
+
+  table.table-dev { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+  table.table-dev th, table.table-dev td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--table-row-border); color: var(--text-main); vertical-align: middle; }
+  table.table-dev th { background: var(--table-header); color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .badge-dev-act { background: var(--primary); color: white; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: bold; display: inline-block; }
+  .badge-dev-off { background: #ef4444; color: white; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: bold; display: inline-block; }
+  .badge-dev-dp { background: #f59e0b; color: white; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: bold; display: inline-block; }
+  .badge-dev-lunas { background: #10b981; color: white; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: bold; display: inline-block; }
+  
+  .btn-dev-act { padding: 6px 10px; border-radius: 6px; border: none; cursor: pointer; font-size: 11px; font-weight: bold; display: inline-flex; align-items: center; gap: 5px; transition: opacity 0.2s; }
+  .btn-dev-act:hover { opacity: 0.85; }
+  .btn-dev-on { background: var(--primary); color: white; }
+  .btn-dev-off { background: #f59e0b; color: white; }
+  .btn-dev-email { background: #3b82f6; color: white; }
+  .btn-dev-nota { background: #0284c7; color: white; }
+  .btn-dev-delete { background: #ef4444; color: white; }
+  
+  .btn-dev-header { padding: 9px 15px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: white; transition: transform 0.2s; }
+  .btn-dev-header:hover { transform: translateY(-1px); }
+  .btn-dev-key { background: linear-gradient(135deg, #10b981, #059669); }
+  .btn-dev-cfg { background: linear-gradient(135deg, #0284c7, #0369a1); }
+
+  .row-subitem-dev { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+
+  #renderNotaCardCanvas {
+    position: absolute;
+    left: -9999px;
+    top: -9999px;
+    width: 600px;
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 30px;
+    border-radius: 16px;
+    font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+    border: 2px solid #10b981;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+  }
+
+  #devToastContainer {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 999999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .dev-toast {
+    padding: 12px 18px;
+    border-radius: 10px;
+    color: white;
+    font-size: 13px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+    animation: slideInDev 0.3s forwards;
+  }
+  .dev-toast-success { background: #10b981; }
+  .dev-toast-error { background: #ef4444; }
+  .dev-toast-info { background: #0284c7; }
+  @keyframes slideInDev {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+</style>
+
+<div id="devToastContainer"></div>
+
+<!-- ELEMENT HIDDEN CANVAS RENDER NOTA DIGITAL -->
+<div id="renderNotaCardCanvas">
+  <div style="text-align: center; border-bottom: 2px solid #1e293b; padding-bottom: 15px; margin-bottom: 20px;">
+    <div style="background: linear-gradient(135deg, #10b981, #06b6d4); display: inline-block; padding: 6px 16px; border-radius: 8px; font-weight: 800; font-size: 18px; color: white; letter-spacing: 1px;">KU-GADAI PRO</div>
+    <h3 style="color: #38bdf8; margin-top: 10px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px;">KWITANSI & BUKTI PEMBAYARAN SAAS</h3>
+    <p style="font-size: 10px; color: #94a3b8; margin: 0;">Official SaaS Digital Receipt Issued by Developer</p>
+  </div>
+
+  <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 15px; color: #f8fafc;">
+    <tr><td style="padding: 4px 0; color: #94a3b8; width: 35%;">No. Kwitansi</td><td style="padding: 4px 0;"><b style="color: #38bdf8;" id="cvNoNota">-</b></td></tr>
+    <tr><td style="padding: 4px 0; color: #94a3b8;">Diterima Dari Toko</td><td style="padding: 4px 0;"><b id="cvNamaToko">-</b></td></tr>
+    <tr><td style="padding: 4px 0; color: #94a3b8;">Jenis Akad</td><td style="padding: 4px 0;"><b style="color: #f59e0b;" id="cvJenisAkad">-</b></td></tr>
+    <tr><td style="padding: 4px 0; color: #94a3b8;">Masa Aktif Berlangganan</td><td style="padding: 4px 0;"><span id="cvPeriode">-</span></td></tr>
+    <tr><td style="padding: 4px 0; color: #94a3b8;">Tanggal Pembayaran</td><td style="padding: 4px 0;"><span id="cvTglBayar">-</span></td></tr>
+  </table>
+
+  <div style="background: #1e293b; padding: 14px; border-radius: 10px; margin-bottom: 15px;">
+    <div style="color: #10b981; font-size: 11px; font-weight: bold; margin-bottom: 8px; border-bottom: 1px dashed #334155; padding-bottom: 6px; letter-spacing: 0.5px;">RINCIAN SUB-BIAYA & TAGIHAN:</div>
+    <table style="width: 100%; border-collapse: collapse; font-size: 11px; color: #f8fafc;">
+      <tbody id="cvTbodySub"></tbody>
+      <tfoot>
+        <tr style="border-top: 1px solid #334155; font-size: 11px;">
+          <td style="padding-top: 8px; color: #94a3b8;">Total Biaya:</td>
+          <td style="padding-top: 8px; text-align: right; color: #f8fafc; font-weight: bold;" id="cvTotalTagihan">Rp 0</td>
+        </tr>
+        <tr style="font-size: 11px;">
+          <td style="padding-top: 4px; color: #94a3b8;">Jumlah Dibayar (DP):</td>
+          <td style="padding-top: 4px; text-align: right; color: #10b981; font-weight: bold;" id="cvDibayar">Rp 0</td>
+        </tr>
+        <tr style="font-size: 12px; font-weight: bold; border-top: 1px dashed #334155;">
+          <td style="padding-top: 8px;">SISA TAGIHAN:</td>
+          <td style="padding-top: 8px; text-align: right;" id="cvSisaTagihan">Rp 0</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #1e293b; padding-top: 15px; margin-top: 15px;">
+    <div style="font-size: 9px; color: #64748b; line-height: 1.5;">
+      <div>Status Verification: <b id="cvStatusText" style="color: #10b981;">VERIFIED / LUNAS</b></div>
+      <div>Hotline Support: ardinakadigital@gmail.com</div>
+      <div>Developed & Powered by Ardinakadigital</div>
+    </div>
+    <div id="cvBadgeStamp" style="border: 2px solid #10b981; color: #10b981; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 12px; transform: rotate(-5deg); letter-spacing: 1px;">
+      OFFICIAL PAID
+    </div>
+  </div>
+</div>
+
+<div id="hal-dev" class="halaman-spa">
+  <div class="dev-layout">
+    <div class="container-dev">
+      
+      <!-- HEADER -->
+      <div class="header-dev">
+        <div>
+          <h2 style="color:var(--primary); font-size:20px; display:flex; align-items:center; gap:8px; font-weight:800;">
+            <i class="fa-solid fa-user-gear"></i> SaaS Developer Control Center
+          </h2>
+          <p style="color: var(--text-muted); font-size: 12px; margin-top:4px;">Manajemen Akun Toko Terdaftar, Approval Reset Password, Nota Digital, & Support System</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button class="btn-dev-header btn-dev-cfg" onclick="bukaModalDevSettings()"><i class="fa-solid fa-sliders"></i> Pengaturan Notif & Kontak</button>
+          <button class="btn-dev-header btn-dev-key" onclick="bukaModalGantiPassDev()"><i class="fa-solid fa-key"></i> Ubah Akun Dev</button>
+          <button onclick="eksekusiLogout()" style="background:#ef4444; color:white; border:none; padding:9px 16px; border-radius:8px; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; gap:6px; font-size:12px;">
+            <i class="fa-solid fa-right-from-bracket"></i> Keluar
+          </button>
+        </div>
+      </div>
+
+      <!-- DEV TAB NAVIGATION BAR -->
+      <div class="dev-tabs-bar">
+        <button class="tab-dev-btn active" id="btnTabUsersDev" onclick="gantiTabDev('users')">
+          <i class="fa-solid fa-store"></i> Daftar Toko Terdaftar
+        </button>
+        <button class="tab-dev-btn" id="btnTabApprovalDev" onclick="gantiTabDev('approval')">
+          <i class="fa-solid fa-shield-halved"></i> Request Lupa Password / User
+        </button>
+        <button class="tab-dev-btn" id="btnTabRiwayatDev" onclick="gantiTabDev('riwayat')">
+          <i class="fa-solid fa-clock-rotate-left"></i> Riwayat Pengiriman Email & Nota
+        </button>
+      </div>
+
+      <!-- TAB CONTENT 1: DAFTAR TOKO TERDAFTAR -->
+      <div id="tabContentUsersDev">
+        <div class="dev-stats-grid">
+          <div class="dev-stat-card">
+            <h4>Total Toko Terdaftar</h4>
+            <p id="devStatTotal">0</p>
+          </div>
+          <div class="dev-stat-card">
+            <h4>Akun Status Aktif</h4>
+            <p id="devStatAktif" style="color:var(--primary);">0</p>
+          </div>
+          <div class="dev-stat-card">
+            <h4>Akun Status Nonaktif</h4>
+            <p id="devStatNonaktif" style="color:#ef4444;">0</p>
+          </div>
+        </div>
+
+        <div class="dev-search-bar">
+          <i class="fa-solid fa-magnifying-glass" style="color:var(--text-muted);"></i>
+          <input type="text" id="searchTokoDevInput" placeholder="Cari Toko, Username, Email, atau Nomor WA..." oninput="filterTabelDevStore()">
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="table-dev">
+            <thead>
+              <tr>
+                <th>Toko & Alamat</th>
+                <th>Kontak Admin</th>
+                <th>Username</th>
+                <th>Status</th>
+                <th>Masa Aktif & Expired Date</th>
+                <th>Aksi Pengelolaan & Send Nota</th>
+              </tr>
+            </thead>
+            <tbody id="userTableDev">
+              <tr><td colspan="6" style="text-align:center; padding:20px;">⏳ Memuat data akun toko...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB CONTENT 2: APPROVAL REQUEST LUPA PASSWORD / USER -->
+      <div id="tabContentApprovalDev" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
+          <h3 style="font-size:14px; color:#f59e0b; font-weight:bold; display:flex; align-items:center; gap:8px;">
+            <i class="fa-solid fa-clock"></i> Daftar Permohonan Approval Lupa Username / Password
+          </h3>
+          <button onclick="muatRequestApprovalDev()" style="background:var(--bg-inner); border:1px solid var(--border-color); color:var(--text-main); padding:6px 12px; border-radius:8px; font-size:12px; cursor:pointer; font-weight:bold; display:inline-flex; align-items:center; gap:6px;">
+            <i class="fa-solid fa-rotate"></i> Refresh Permohonan
+          </button>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="table-dev">
+            <thead>
+              <tr>
+                <th>Waktu Req</th>
+                <th>Nama Toko & User Input</th>
+                <th>Email & No HP Pendaftar</th>
+                <th>User & Pass Real DB</th>
+                <th>Status Approval</th>
+                <th>Aksi Developer</th>
+              </tr>
+            </thead>
+            <tbody id="approvalTableDev">
+              <tr><td colspan="6" style="text-align:center; padding:20px;">⏳ Memuat permohonan approval...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB CONTENT 3: RIWAYAT PENGIRIMAN EMAIL & NOTA -->
+      <div id="tabContentRiwayatDev" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; flex-wrap:wrap; gap:10px;">
+          <h3 style="font-size:14px; color:var(--primary); font-weight:bold; display:flex; align-items:center; gap:8px;">
+            <i class="fa-solid fa-receipt"></i> Log Pengiriman Email, Nota Digital & Pengingat
+          </h3>
+          <button onclick="muatRiwayatDev()" style="background:var(--bg-inner); border:1px solid var(--border-color); color:var(--text-main); padding:6px 12px; border-radius:8px; font-size:12px; cursor:pointer; font-weight:bold; display:inline-flex; align-items:center; gap:6px;">
+            <i class="fa-solid fa-rotate"></i> Refresh Log
+          </button>
+        </div>
+
+        <div class="dev-search-bar">
+          <i class="fa-solid fa-magnifying-glass" style="color:var(--text-muted);"></i>
+          <input type="text" id="searchRiwayatDevInput" placeholder="Cari No. Nota, Nama Toko, Subjek Email..." oninput="filterTabelDevRiwayat()">
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="table-dev">
+            <thead>
+              <tr>
+                <th>Waktu Kirim</th>
+                <th>Toko & Penerima</th>
+                <th>No. Nota / Tipe</th>
+                <th>Jenis Transaksi & Subjek</th>
+                <th>Total & Dibayar</th>
+                <th>Sisa Tagihan & Status</th>
+              </tr>
+            </thead>
+            <tbody id="riwayatTableDev">
+              <tr><td colspan="6" style="text-align:center; padding:20px;">⏳ Memuat data log riwayat...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- MODAL REVIEW & KONFIRMASI UPDATE JANGKA WAKTU -->
+<div id="modalConfirmExpDev" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); width:90%; max-width:480px; padding:24px; border-radius:16px; border:1px solid var(--border-color); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5);">
+    <h3 style="color:#f59e0b; margin-bottom:12px; font-size:15px; border-bottom:1px solid var(--border-color); padding-bottom:8px; display:flex; align-items:center; gap:8px; font-weight:bold;">
+      <i class="fa-solid fa-calendar-check"></i> Review Pembaruan Masa Aktif Akun
+    </h3>
+    
+    <div id="bodyConfirmExpDev" style="background:var(--bg-inner); padding:14px; border-radius:10px; font-size:12px; color:var(--text-main); margin-bottom:15px; line-height:1.6; border:1px solid var(--border-color);"></div>
+
+    <div class="form-group-a">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12px; color:var(--text-main); font-weight:bold;">
+        <input type="checkbox" id="chkSendEmailExpDev" checked style="width:18px; height:18px; accent-color: var(--primary);">
+        📧 Kirim Email Konfirmasi Perpanjangan ke Toko Pendaftar
+      </label>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:20px;">
+      <button onclick="document.getElementById('modalConfirmExpDev').style.display='none'" style="padding:10px; background:transparent; border:1px solid var(--border-color); border-radius:8px; color:var(--text-muted); font-weight:bold; cursor:pointer;">Batal</button>
+      <button onclick="eksekusiSimpanJangkaWaktuDev()" style="padding:10px; background:#f59e0b; border:none; border-radius:8px; color:white; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+        <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL FORM NOTA DIGITAL BUKTI PEMBAYARAN SAAS DEV -->
+<div id="modalDevNota" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); width:92%; max-width:620px; padding:24px; border-radius:16px; border:1px solid var(--border-color); max-height:90vh; overflow-y:auto; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5);">
+    <h3 style="color:#0284c7; margin-bottom:12px; font-size:16px; border-bottom:1px solid var(--border-color); padding-bottom:8px; display:flex; align-items:center; gap:8px; font-weight:bold;">
+      <i class="fa-solid fa-receipt"></i> Buat & Kirim Nota Digital SaaS Developer
+    </h3>
+    
+    <input type="hidden" id="nNotaUsername">
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+      <div class="form-group-a">
+        <label>Nama Toko Pendaftar</label>
+        <input type="text" id="nNotaNamaToko" class="form-control-a" readonly style="background:var(--bg-inner);">
+      </div>
+      <div class="form-group-a">
+        <label>No. Kwitansi / Nota (Bisa Di-edit)</label>
+        <input type="text" id="nNotaNoKwitansi" class="form-control-a" style="color:#38bdf8; font-weight:bold;" placeholder="KG/LN/IX/260016">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+      <div class="form-group-a">
+        <label>Email Utama Pendaftar</label>
+        <input type="email" id="nNotaTargetEmail" class="form-control-a">
+      </div>
+      <div class="form-group-a">
+        <label>Email Penerima Lainnya (Opsional CC)</label>
+        <input type="text" id="nNotaExtraEmails" class="form-control-a" placeholder="owner@gmail.com, admin2@gmail.com">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px;">
+      <div class="form-group-a">
+        <label>Jenis Transaksi</label>
+        <input type="text" id="nNotaJenisAkad" list="listJenisAkad" class="form-control-a" placeholder="Pilih atau ketik...">
+        <datalist id="listJenisAkad">
+          <option value="Perpanjangan Masa Aktif"></option>
+          <option value="Pendaftaran Baru (SaaS)"></option>
+          <option value="Add-On / Modul Tambahan"></option>
+          <option value="Pembayaran DP / Parsial"></option>
+          <option value="Pelunasan Sisa Tagihan"></option>
+        </datalist>
+      </div>
+      <div class="form-group-a">
+        <label>Periode Awal</label>
+        <input type="date" id="nNotaAwal" class="form-control-a">
+      </div>
+      <div class="form-group-a">
+        <label>Periode Akhir</label>
+        <input type="date" id="nNotaAkhir" class="form-control-a">
+      </div>
+    </div>
+
+    <div style="background:var(--bg-inner); padding:14px; border-radius:12px; border:1px solid var(--border-color); margin-top:10px; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <label style="font-weight:bold; color:var(--primary); font-size:12px;">📋 Rincian Item Sub-Biaya (Multi-Row):</label>
+        <button type="button" onclick="tambahRowSubBiayaNota()" style="background:#059669; color:white; border:none; padding:4px 10px; border-radius:6px; font-size:11px; cursor:pointer; font-weight:bold; display:inline-flex; align-items:center; gap:4px;">
+          <i class="fa-solid fa-plus"></i> Tambah Sub-Biaya
+        </button>
+      </div>
+
+      <div id="containerSubBiayaNota"></div>
+
+      <div style="border-top:1px dashed var(--border-color); padding-top:10px; margin-top:10px;">
+        <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px; align-items:center;">
+          <div>
+            <span style="font-size:11px; color:var(--text-muted);">Total Biaya:</span><br>
+            <b id="lblTotalNotaDev" style="font-size:15px; color:var(--primary);">Rp 0</b>
+          </div>
+          <div>
+            <label style="font-size:11px; color:#10b981; font-weight:bold;">Dibayar / DP (Rp)</label>
+            <input type="text" id="nNotaDibayar" class="form-control-a" placeholder="Rp 0" oninput="formatCurrencyInputDev(this); hitungTotalSubBiayaNota();" style="padding:4px 8px; font-size:12px; font-weight:bold;">
+          </div>
+          <div>
+            <span style="font-size:11px; color:#ef4444; font-weight:bold;">Sisa Tagihan:</span><br>
+            <b id="lblSisaNotaDev" style="font-size:15px; color:#ef4444;">Rp 0</b>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group-a">
+      <label>Subjek Email Nota</label>
+      <input type="text" id="nNotaSubjek" class="form-control-a">
+    </div>
+
+    <div class="form-group-a">
+      <label>Catatan Tambahan (Opsional)</label>
+      <input type="text" id="nNotaCatatan" class="form-control-a" placeholder="Contoh: DP Rp 50.000 via Transfer Bank, Sisa Rp 100.000">
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:16px;">
+      <button onclick="document.getElementById('modalDevNota').style.display='none'" style="padding:12px; background:transparent; border:1px solid var(--border-color); border-radius:10px; color:var(--text-muted); font-weight:bold; cursor:pointer;">Batal</button>
+      <button id="btnSubmitNotaDev" onclick="eksekusiKirimNotaDigitalDev()" style="padding:12px; background:#0284c7; border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+        <i class="fa-solid fa-paper-plane"></i> Kirim Nota Digital + Gambar
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PENGATURAN KONTAK & NOTIFIKASI EMAIL CC -->
+<div id="modalDevSettings" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); width:90%; max-width:520px; padding:24px; border-radius:16px; border:1px solid var(--border-color); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5);">
+    <h3 style="color:#0284c7; margin-bottom:12px; font-size:15px; border-bottom:1px solid var(--border-color); padding-bottom:8px; display:flex; align-items:center; gap:8px; font-weight:bold;">
+      <i class="fa-solid fa-sliders"></i> Pengaturan Kontak Support & Notifikasi Email
+    </h3>
+    
+    <div class="form-group-a">
+      <label>Email Developer Utama (Menerima CC Pendaftaran Baru)</label>
+      <input type="email" id="cfgDevEmail" class="form-control-a" placeholder="ardinakadigital@gmail.com">
+    </div>
+    <div class="form-group-a">
+      <label>Nomor HP / WhatsApp Developer (Hotline Support)</label>
+      <input type="text" id="cfgDevPhone" class="form-control-a" placeholder="0812-3456-7890">
+    </div>
+    <div class="form-group-a">
+      <label>Email CC Tambahan (Admin/Owner Lain - Pisahkan Komma)</label>
+      <input type="text" id="cfgDevCcEmails" class="form-control-a" placeholder="admin1@gmail.com, owner@gmail.com">
+    </div>
+    <div class="form-group-a" style="margin-top:12px;">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:12px; color:var(--text-main);">
+        <input type="checkbox" id="cfgDevShowContact" style="width:16px; height:16px; accent-color: var(--primary);">
+        Tampilkan Kontak Developer (Email & WA) di Footer Email Pendaftar
+      </label>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:20px;">
+      <button onclick="document.getElementById('modalDevSettings').style.display='none'" style="padding:10px; background:transparent; border:1px solid var(--border-color); border-radius:8px; color:var(--text-muted); font-weight:bold; cursor:pointer;">Batal</button>
+      <button onclick="eksekusiSimpanDevSettings()" style="padding:10px; background:#0284c7; border:none; border-radius:8px; color:white; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+        <i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL GANTI USERNAME & PASSWORD DEVELOPER -->
+<div id="modalDevPass" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); width:90%; max-width:440px; padding:24px; border-radius:16px; border:1px solid var(--border-color); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5);">
+    <h3 style="color:var(--primary); margin-bottom:12px; font-size:15px; border-bottom:1px solid var(--border-color); padding-bottom:8px; display:flex; align-items:center; gap:8px; font-weight:bold;">
+      <i class="fa-solid fa-shield-halved"></i> Ubah Kredensial Developer
+    </h3>
+    
+    <div class="form-group-a">
+      <label>Username Developer Baru</label>
+      <input type="text" id="devNewUser" class="form-control-a" placeholder="Username dev baru">
+    </div>
+    <div class="form-group-a">
+      <label>Password Developer Baru</label>
+      <input type="password" id="devNewPass" class="form-control-a" placeholder="••••••••">
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:20px;">
+      <button onclick="document.getElementById('modalDevPass').style.display='none'" style="padding:10px; background:transparent; border:1px solid var(--border-color); border-radius:8px; color:var(--text-muted); font-weight:bold; cursor:pointer;">Batal</button>
+      <button onclick="eksekusiSimpanKredensialDev()" style="padding:10px; background:var(--primary); border:none; border-radius:8px; color:white; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+        <i class="fa-solid fa-floppy-disk"></i> Simpan Akses
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL KIRIM EMAIL DEV KE USER -->
+<div id="modalDevEmail" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card); width:90%; max-width:500px; padding:24px; border-radius:16px; border:1px solid var(--border-color); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5);">
+    <h3 style="color:#3b82f6; margin-bottom:12px; font-size:15px; border-bottom:1px solid var(--border-color); padding-bottom:8px; font-weight:bold;">
+      <i class="fa-solid fa-paper-plane"></i> Kirim Email Informasi ke Admin Toko
+    </h3>
+    
+    <div class="form-group-a">
+      <label>Email Penerima</label>
+      <input type="email" id="devTargetEmail" class="form-control-a" readonly style="background:var(--bg-inner);">
+    </div>
+    <div class="form-group-a">
+      <label>Subjek Email</label>
+      <input type="text" id="devSubjekEmail" class="form-control-a" placeholder="Pemberitahuan Akun KU-GADAI Pro">
+    </div>
+    <div class="form-group-a">
+      <label>Isi Pesan Informasi</label>
+      <textarea id="devIsiPesanEmail" class="form-control-a" rows="5" placeholder="Tuliskan pesan konfirmasi atau informasi di sini..."></textarea>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:15px;">
+      <button onclick="document.getElementById('modalDevEmail').style.display='none'" style="padding:10px; background:transparent; border:1px solid var(--border-color); border-radius:8px; color:var(--text-muted); font-weight:bold; cursor:pointer;">Batal</button>
+      <button onclick="eksekusiKirimEmailDev()" style="padding:10px; background:#3b82f6; border:none; border-radius:8px; color:white; font-weight:bold; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;">
+        <i class="fa-solid fa-paper-plane"></i> Kirim Pesan
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let cacheUsersDev = [];
+  let cacheRiwayatDev = [];
+  let cacheApprovalDev = [];
+  let pendingUpdateExpDev = null;
+
+  function notifyDev(pesan, type = 'info') {
+    if (typeof showToast === 'function') {
+      showToast(pesan, type);
+      return;
+    }
+    const container = document.getElementById('devToastContainer');
+    if (!container) { alert(pesan); return; }
+
+    const toast = document.createElement('div');
+    toast.className = `dev-toast dev-toast-${type}`;
+    const icon = type === 'success' ? 'fa-check-circle' : (type === 'error' ? 'fa-triangle-exclamation' : 'fa-circle-info');
+    toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${pesan}</span>`;
+
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transition = 'opacity 0.3s ease';
+      setTimeout(() => toast.remove(), 300);
+    }, 3500);
+  }
+
+  function parseNominalDev(val) {
+    if (!val) return 0;
+    if (typeof val === 'number') return val;
+    return parseInt(val.toString().replace(/[^0-9]/g, ''), 10) || 0;
+  }
+
+  function formatCurrencyInputDev(el) {
+    const raw = parseNominalDev(el.value);
+    el.value = raw > 0 ? 'Rp ' + raw.toLocaleString('id-ID') : '';
+  }
+
+  function gantiTabDev(tabName) {
+    document.getElementById('btnTabUsersDev').classList.remove('active');
+    document.getElementById('btnTabApprovalDev').classList.remove('active');
+    document.getElementById('btnTabRiwayatDev').classList.remove('active');
+    
+    document.getElementById('tabContentUsersDev').style.display = 'none';
+    document.getElementById('tabContentApprovalDev').style.display = 'none';
+    document.getElementById('tabContentRiwayatDev').style.display = 'none';
+
+    if (tabName === 'users') {
+      document.getElementById('btnTabUsersDev').classList.add('active');
+      document.getElementById('tabContentUsersDev').style.display = 'block';
+    } else if (tabName === 'approval') {
+      document.getElementById('btnTabApprovalDev').classList.add('active');
+      document.getElementById('tabContentApprovalDev').style.display = 'block';
+      muatRequestApprovalDev();
+    } else if (tabName === 'riwayat') {
+      document.getElementById('btnTabRiwayatDev').classList.add('active');
+      document.getElementById('tabContentRiwayatDev').style.display = 'block';
+      muatRiwayatDev();
+    }
+  }
+
+  function muatDataDeveloper() {
+    const tbody = document.getElementById('userTableDev');
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">⏳ Memuat data akun toko...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS" && res.users) {
+          cacheUsersDev = res.users;
+          renderTabelDeveloper(cacheUsersDev);
+        } else {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Belum ada akun toko terdaftar.</td></tr>';
+        }
+      })
+      .withFailureHandler(err => {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:#ef4444;">❌ Gagal memuat data: ' + err.message + '</td></tr>';
+      })
+      .getDaftarUserDev();
+  }
+
+  function renderTabelDeveloper(list) {
+    const tbody = document.getElementById('userTableDev');
+    if (!tbody) return;
+
+    if (!list || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Belum ada akun toko terdaftar.</td></tr>';
+      document.getElementById('devStatTotal').innerText = '0';
+      document.getElementById('devStatAktif').innerText = '0';
+      document.getElementById('devStatNonaktif').innerText = '0';
+      return;
+    }
+
+    let countAktif = 0; let countOff = 0;
+    tbody.innerHTML = '';
+
+    list.forEach(u => {
+      if (u.status === 'NONAKTIF') countOff++;
+      else countAktif++;
+
+      const statusBadge = u.status === 'NONAKTIF' 
+        ? '<span class="badge-dev-off">NONAKTIF</span>' 
+        : '<span class="badge-dev-act">' + u.status + '</span>';
+
+      tbody.innerHTML += `
+        <tr>
+          <td><b>${u.namaToko}</b><br><small style="color:var(--text-muted);">${u.alamat || '-'}</small></td>
+          <td>${u.email}<br><small style="color:var(--primary); font-weight:bold;">${u.noWa}</small></td>
+          <td><code>${u.username}</code></td>
+          <td>${statusBadge}</td>
+          <td>
+            <b style="color:#f59e0b;">${u.sisaHari} Hari Lagi</b><br>
+            <div style="display:flex; gap:4px; margin-top:4px; align-items:center;">
+              <input type="date" id="expDateInput_${u.username}" value="${u.expDate}" style="background:var(--bg-input); border:1px solid var(--border-color); color:var(--text-main); padding:4px 6px; border-radius:6px; font-size:11px;">
+              <button onclick="bukaModalConfirmExp('${u.username}')" style="background:#f59e0b; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:11px; font-weight:bold;" title="Simpan Jangka Waktu">
+                <i class="fa-solid fa-floppy-disk"></i>
+              </button>
+            </div>
+          </td>
+          <td>
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+              <button class="btn-dev-act btn-dev-on" onclick="toggleStatusDev('${u.username}', 'AKTIF')">Aktifkan</button>
+              <button class="btn-dev-act btn-dev-off" onclick="toggleStatusDev('${u.username}', 'NONAKTIF')">Nonaktifkan</button>
+              <button class="btn-dev-act btn-dev-nota" onclick="bukaModalNotaDev('${u.username}')"><i class="fa-solid fa-receipt"></i> Send Nota</button>
+              <button class="btn-dev-act btn-dev-email" onclick="bukaModalEmailDev('${u.email}', '${u.namaToko}')"><i class="fa-solid fa-envelope"></i> Email</button>
+              <button class="btn-dev-act btn-dev-delete" onclick="eksekusiHapusPermanen('${u.username}', '${u.namaToko}')"><i class="fa-solid fa-trash"></i> Hapus</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    });
+
+    document.getElementById('devStatTotal').innerText = list.length;
+    document.getElementById('devStatAktif').innerText = countAktif;
+    document.getElementById('devStatNonaktif').innerText = countOff;
+  }
+
+  function filterTabelDevStore() {
+    const q = document.getElementById('searchTokoDevInput').value.toLowerCase().trim();
+    if (!q) {
+      renderTabelDeveloper(cacheUsersDev);
+      return;
+    }
+    const filtered = cacheUsersDev.filter(u => 
+      (u.namaToko && u.namaToko.toLowerCase().includes(q)) ||
+      (u.username && u.username.toLowerCase().includes(q)) ||
+      (u.email && u.email.toLowerCase().includes(q)) ||
+      (u.noWa && u.noWa.toLowerCase().includes(q))
+    );
+    renderTabelDeveloper(filtered);
+  }
+
+  // FUNGSI REQUEST APPROVAL DEVELOPER
+  function muatRequestApprovalDev() {
+    const tbody = document.getElementById('approvalTableDev');
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">⏳ Memuat permohonan approval...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS" && res.requests) {
+          cacheApprovalDev = res.requests;
+          renderTabelApprovalDev(cacheApprovalDev);
+        } else {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Belum ada permohonan reset password.</td></tr>';
+        }
+      })
+      .withFailureHandler(err => {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:#ef4444;">❌ Gagal: ' + err.message + '</td></tr>';
+      })
+      .getRequestApprovalDevList();
+  }
+
+  function renderTabelApprovalDev(list) {
+    const tbody = document.getElementById('approvalTableDev');
+    if (!tbody) return;
+
+    if (!list || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Belum ada permohonan reset password.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '';
+    list.forEach(r => {
+      let stBadge = '<span class="badge-dev-dp">' + r.status + '</span>';
+      if (r.status === 'DISETUJUI') stBadge = '<span class="badge-dev-act">DISETUJUI</span>';
+      else if (r.status === 'DITOLAK') stBadge = '<span class="badge-dev-off">DITOLAK</span>';
+
+      tbody.innerHTML += `
+        <tr>
+          <td><b style="color:var(--primary);">${r.waktu}</b><br><small style="color:var(--text-muted);">${r.idReq}</small></td>
+          <td><b>${r.namaTokoDb}</b><br><small style="color:#f59e0b;">User Input: ${r.userInput}</small></td>
+          <td>${r.emailInput}<br><small style="color:var(--primary); font-weight:bold;">${r.phoneInput}</small></td>
+          <td>User DB: <code style="color:#38bdf8; font-weight:bold;">${r.userDb}</code><br>Pass DB: <code style="color:#f43f5e; font-weight:bold;">${r.passDb}</code></td>
+          <td>${stBadge}</td>
+          <td>
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+              <button class="btn-dev-act btn-dev-on" onclick="prosesApprovalDev('${r.idReq}', 'DISETUJUI')"><i class="fa-solid fa-check"></i> Setujui & Email</button>
+              <button class="btn-dev-act btn-dev-off" onclick="prosesApprovalDev('${r.idReq}', 'DITOLAK')"><i class="fa-solid fa-xmark"></i> Tolak</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    });
+  }
+
+  function prosesApprovalDev(idReq, statusApproval) {
+    notifyDev('⏳ Memproses status approval...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        notifyDev(res.pesan, res.status === 'SUCCESS' ? 'success' : 'error');
+        muatRequestApprovalDev();
+      })
+      .eksekusiApprovalDev(idReq, statusApproval);
+  }
+
+  function muatRiwayatDev() {
+    const tbody = document.getElementById('riwayatTableDev');
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">⏳ Memuat data log riwayat...</td></tr>';
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS" && res.logs) {
+          cacheRiwayatDev = res.logs;
+          renderTabelRiwayatDev(cacheRiwayatDev);
+        } else {
+          tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Belum ada riwayat email / nota terkirim.</td></tr>';
+        }
+      })
+      .withFailureHandler(err => {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:#ef4444;">❌ Gagal memuat riwayat: ' + err.message + '</td></tr>';
+      })
+      .getRiwayatEmailDev();
+  }
+
+  function renderTabelRiwayatDev(logs) {
+    const tbody = document.getElementById('riwayatTableDev');
+    if (!tbody) return;
+
+    if (!logs || logs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px;">Belum ada riwayat email / nota terkirim.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '';
+    logs.forEach(l => {
+      let stBadge = '<span class="badge-dev-act">' + l.status + '</span>';
+      if (l.status && l.status.indexOf('DP') !== -1) {
+        stBadge = '<span class="badge-dev-dp">' + l.status + '</span>';
+      } else if (l.status && l.status.indexOf('LUNAS') !== -1) {
+        stBadge = '<span class="badge-dev-lunas">' + l.status + '</span>';
+      }
+
+      tbody.innerHTML += `
+        <tr>
+          <td><b style="color:var(--primary);">${l.waktu}</b></td>
+          <td><b>${l.namaToko}</b><br><small style="color:var(--text-muted);">${l.email}</small></td>
+          <td><code style="color:#38bdf8; font-weight:bold;">${l.noNota}</code><br><small style="color:var(--text-muted);">${l.tipePesan}</small></td>
+          <td><b>${l.jenisAkad}</b><br><small style="color:var(--text-muted);">${l.subjek}</small></td>
+          <td><b>Rp ${parseNominalDev(l.totalTagihan).toLocaleString('id-ID')}</b><br><small style="color:#10b981; font-weight:bold;">Dibayar: Rp ${parseNominalDev(l.dibayar).toLocaleString('id-ID')}</small></td>
+          <td><b style="color:${parseNominalDev(l.sisaTagihan) > 0 ? '#ef4444' : '#10b981'};">Rp ${parseNominalDev(l.sisaTagihan).toLocaleString('id-ID')}</b><br>${stBadge}</td>
+        </tr>
+      `;
+    });
+  }
+
+  function filterTabelDevRiwayat() {
+    const q = document.getElementById('searchRiwayatDevInput').value.toLowerCase().trim();
+    if (!q) {
+      renderTabelRiwayatDev(cacheRiwayatDev);
+      return;
+    }
+    const filtered = cacheRiwayatDev.filter(l => 
+      (l.noNota && l.noNota.toLowerCase().includes(q)) ||
+      (l.namaToko && l.namaToko.toLowerCase().includes(q)) ||
+      (l.subjek && l.subjek.toLowerCase().includes(q)) ||
+      (l.email && l.email.toLowerCase().includes(q))
+    );
+    renderTabelRiwayatDev(filtered);
+  }
+
+  function bukaModalConfirmExp(username) {
+    const u = cacheUsersDev.find(item => item.username === username);
+    if (!u) return;
+
+    const elInput = document.getElementById('expDateInput_' + username);
+    if (!elInput || !elInput.value) { notifyDev('Pilih tanggal baru terlebih dahulu!', 'error'); return; }
+
+    const tglBaruVal = elInput.value;
+    pendingUpdateExpDev = { username: username, newDate: tglBaruVal };
+
+    document.getElementById('bodyConfirmExpDev').innerHTML = `
+      <b>Toko:</b> ${u.namaToko} (<code>${u.username}</code>)<br>
+      <b>Expired Sebelumnya:</b> ${u.expDateFormatted || u.expDate}<br>
+      <b>Expired Baru:</b> <b style="color:var(--primary);">${tglBaruVal}</b>
+    `;
+
+    document.getElementById('chkSendEmailExpDev').checked = true;
+    document.getElementById('modalConfirmExpDev').style.display = 'flex';
+  }
+
+  function eksekusiSimpanJangkaWaktuDev() {
+    if (!pendingUpdateExpDev) return;
+
+    const sendEmail = document.getElementById('chkSendEmailExpDev').checked;
+    document.getElementById('modalConfirmExpDev').style.display = 'none';
+    notifyDev('⏳ Memperbarui masa aktif...', 'info');
+
+    google.script.run
+      .withSuccessHandler(res => {
+        notifyDev(res.pesan, res.status === 'SUCCESS' ? 'success' : 'error');
+        muatDataDeveloper();
+      })
+      .ubahJangkaWaktuUserDev(pendingUpdateExpDev.username, pendingUpdateExpDev.newDate, sendEmail);
+  }
+
+  function bukaModalNotaDev(username) {
+    const u = cacheUsersDev.find(item => item.username === username);
+    if (!u) return;
+
+    document.getElementById('nNotaUsername').value = u.username;
+    document.getElementById('nNotaNamaToko').value = u.namaToko;
+    document.getElementById('nNotaTargetEmail').value = u.email;
+    document.getElementById('nNotaExtraEmails').value = '';
+    document.getElementById('nNotaJenisAkad').value = 'Perpanjangan Masa Aktif';
+    document.getElementById('nNotaSubjek').value = `[NOTA DIGITAL] Pembayaran SaaS KU-GADAI Pro - ${u.namaToko}`;
+    document.getElementById('nNotaCatatan').value = 'Pembayaran via Transfer Bank';
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    document.getElementById('nNotaAwal').value = todayStr;
+    document.getElementById('nNotaAkhir').value = u.expDate || todayStr;
+
+    const container = document.getElementById('containerSubBiayaNota');
+    container.innerHTML = '';
+    tambahRowSubBiayaNota('Biaya Langganan SaaS KU-GADAI Pro', 150000);
+    
+    document.getElementById('nNotaDibayar').value = 'Rp 150.000';
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS") {
+          document.getElementById('nNotaNoKwitansi').value = res.noNota;
+        } else {
+          document.getElementById('nNotaNoKwitansi').value = 'KG/LN/IX/260001';
+        }
+        hitungTotalSubBiayaNota();
+        document.getElementById('modalDevNota').style.display = 'flex';
+      })
+      .getNomorNotaOtomatisDev(false);
+  }
+
+  function tambahRowSubBiayaNota(ketDefault, nominalDefault) {
+    const container = document.getElementById('containerSubBiayaNota');
+    const rowId = 'rowSubBiaya_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const nomVal = nominalDefault ? 'Rp ' + parseNominalDev(nominalDefault).toLocaleString('id-ID') : '';
+
+    const div = document.createElement('div');
+    div.className = 'row-subitem-dev';
+    div.id = rowId;
+    div.innerHTML = `
+      <input type="text" class="form-control-a sub-ket" style="flex:2;" placeholder="Keterangan Sub-Biaya" value="${ketDefault || ''}">
+      <input type="text" class="form-control-a sub-nom" style="flex:1;" placeholder="Nominal (Rp)" value="${nomVal}" oninput="formatCurrencyInputDev(this); hitungTotalSubBiayaNota();">
+      <button type="button" onclick="hapusRowSubBiayaNota('${rowId}')" style="background:#ef4444; color:white; border:none; padding:8px 12px; border-radius:6px; cursor:pointer; font-weight:bold;">&times;</button>
+    `;
+
+    container.appendChild(div);
+    hitungTotalSubBiayaNota();
+  }
+
+  function hapusRowSubBiayaNota(rowId) {
+    const el = document.getElementById(rowId);
+    if (el) el.remove();
+    hitungTotalSubBiayaNota();
+  }
+
+  function hitungTotalSubBiayaNota() {
+    let total = 0;
+    const inputs = document.querySelectorAll('#containerSubBiayaNota .sub-nom');
+    inputs.forEach(inp => {
+      total += parseNominalDev(inp.value);
+    });
+
+    const dibayarInp = document.getElementById('nNotaDibayar');
+    let dibayarVal = (dibayarInp && dibayarInp.value.trim() !== '') ? parseNominalDev(dibayarInp.value) : total;
+    let sisa = Math.max(0, total - dibayarVal);
+
+    document.getElementById('lblTotalNotaDev').innerText = 'Rp ' + total.toLocaleString('id-ID');
+    document.getElementById('lblSisaNotaDev').innerText = 'Rp ' + sisa.toLocaleString('id-ID');
+
+    const inputNoNota = document.getElementById('nNotaNoKwitansi');
+    if (inputNoNota && inputNoNota.value) {
+      let curNo = inputNoNota.value;
+      if (sisa > 0) {
+        if (curNo.indexOf('/LN/') !== -1) {
+          inputNoNota.value = curNo.replace('/LN/', '/DP/');
+        }
+      } else {
+        if (curNo.indexOf('/DP/') !== -1) {
+          inputNoNota.value = curNo.replace('/DP/', '/LN/');
+        }
+      }
+    }
+
+    const uNama = document.getElementById('nNotaNamaToko').value;
+    if (sisa > 0) {
+      document.getElementById('nNotaSubjek').value = `[NOTA DIGITAL DP] Pembayaran SaaS KU-GADAI Pro - ${uNama}`;
+    } else {
+      document.getElementById('nNotaSubjek').value = `[NOTA DIGITAL LUNAS] Pembayaran SaaS KU-GADAI Pro - ${uNama}`;
+    }
+  }
+
+  function eksekusiKirimNotaDigitalDev() {
+    const targetEmail = document.getElementById('nNotaTargetEmail').value.trim();
+    const subjek = document.getElementById('nNotaSubjek').value.trim();
+
+    if (!targetEmail || !subjek) {
+      notifyDev('Email pendaftar dan subjek nota wajib diisi!', 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btnSubmitNotaDev');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Merender Gambar Nota HD...';
+
+    const items = [];
+    let tbodySubHtml = '';
+    let totalTagihan = 0;
+
+    const rows = document.querySelectorAll('#containerSubBiayaNota .row-subitem-dev');
+    rows.forEach(r => {
+      const ket = r.querySelector('.sub-ket').value.trim();
+      const nom = parseNominalDev(r.querySelector('.sub-nom').value);
+      if (ket && nom > 0) {
+        items.push({ keterangan: ket, nominal: nom });
+        totalTagihan += nom;
+        tbodySubHtml += `
+          <tr>
+            <td style="padding:4px 0;">${ket}</td>
+            <td style="padding:4px 0; text-align:right; color:#38bdf8; font-weight:bold;">Rp ${nom.toLocaleString('id-ID')}</td>
+          </tr>
+        `;
+      }
+    });
+
+    const dibayarVal = (document.getElementById('nNotaDibayar').value.trim() !== '') 
+                      ? parseNominalDev(document.getElementById('nNotaDibayar').value) 
+                      : totalTagihan;
+    const sisaTagihan = Math.max(0, totalTagihan - dibayarVal);
+    const isDp = sisaTagihan > 0;
+
+    document.getElementById('cvNoNota').innerText = document.getElementById('nNotaNoKwitansi').value;
+    document.getElementById('cvNamaToko').innerText = document.getElementById('nNotaNamaToko').value;
+    document.getElementById('cvJenisAkad').innerText = document.getElementById('nNotaJenisAkad').value;
+    document.getElementById('cvPeriode').innerText = document.getElementById('nNotaAwal').value + ' s/d ' + document.getElementById('nNotaAkhir').value;
+    document.getElementById('cvTglBayar').innerText = new Date().toLocaleDateString('id-ID');
+    document.getElementById('cvTbodySub').innerHTML = tbodySubHtml;
+    
+    document.getElementById('cvTotalTagihan').innerText = 'Rp ' + totalTagihan.toLocaleString('id-ID');
+    document.getElementById('cvDibayar').innerText = 'Rp ' + dibayarVal.toLocaleString('id-ID');
+    
+    const elSisaCv = document.getElementById('cvSisaTagihan');
+    elSisaCv.innerText = 'Rp ' + sisaTagihan.toLocaleString('id-ID');
+    elSisaCv.style.color = isDp ? '#ef4444' : '#10b981';
+
+    const elStatusCv = document.getElementById('cvStatusText');
+    const elStampCv = document.getElementById('cvBadgeStamp');
+
+    if (isDp) {
+      elStatusCv.innerText = 'DP / BELUM LUNAS';
+      elStatusCv.style.color = '#f59e0b';
+      
+      elStampCv.innerText = 'PARTIAL / DP';
+      elStampCv.style.borderColor = '#f59e0b';
+      elStampCv.style.color = '#f59e0b';
+    } else {
+      elStatusCv.innerText = 'VERIFIED / LUNAS';
+      elStatusCv.style.color = '#10b981';
+
+      elStampCv.innerText = 'OFFICIAL PAID';
+      elStampCv.style.borderColor = '#10b981';
+      elStampCv.style.color = '#10b981';
+    }
+
+    const renderCard = document.getElementById('renderNotaCardCanvas');
+
+    html2canvas(renderCard, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: "#0f172a"
+    }).then(canvas => {
+      const base64Image = canvas.toDataURL('image/png');
+
+      const payload = {
+        username: document.getElementById('nNotaUsername').value,
+        namaToko: document.getElementById('nNotaNamaToko').value,
+        noNota: document.getElementById('nNotaNoKwitansi').value,
+        targetEmail: targetEmail,
+        extraEmails: document.getElementById('nNotaExtraEmails').value.trim(),
+        jenisAkad: document.getElementById('nNotaJenisAkad').value,
+        periodeAwal: document.getElementById('nNotaAwal').value,
+        periodeAkhir: document.getElementById('nNotaAkhir').value,
+        tglBayar: new Date().toLocaleDateString('id-ID'),
+        subjek: subjek,
+        catatan: document.getElementById('nNotaCatatan').value.trim(),
+        items: items,
+        dibayar: dibayarVal,
+        sisaTagihan: sisaTagihan,
+        imageBase64: base64Image
+      };
+
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim Email & Lampiran...';
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Kirim Nota Digital + Gambar';
+          notifyDev(res.pesan, res.status === "SUCCESS" ? "success" : "error");
+          if (res.status === "SUCCESS") {
+            document.getElementById('modalDevNota').style.display = 'none';
+            if (typeof muatRiwayatDev === 'function') muatRiwayatDev();
+          }
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Kirim Nota Digital + Gambar';
+          notifyDev('❌ Gagal pengiriman: ' + err.message, 'error');
+        })
+        .kirimNotaDigitalSaasDev(payload);
+    });
+  }
+
+  function bukaModalDevSettings() {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res) {
+          document.getElementById('cfgDevEmail').value = res.emailDev || '';
+          document.getElementById('cfgDevPhone').value = res.phoneDev || '';
+          document.getElementById('cfgDevCcEmails').value = res.ccEmails || '';
+          document.getElementById('cfgDevShowContact').checked = (res.showContact !== false);
+        }
+        document.getElementById('modalDevSettings').style.display = 'flex';
+      })
+      .getDevSettings();
+  }
+
+  function eksekusiSimpanDevSettings() {
+    const emailDev = document.getElementById('cfgDevEmail').value.trim();
+    const phoneDev = document.getElementById('cfgDevPhone').value.trim();
+    const ccEmails = document.getElementById('cfgDevCcEmails').value.trim();
+    const showContact = document.getElementById('cfgDevShowContact').checked;
+
+    google.script.run
+      .withSuccessHandler(res => {
+        notifyDev(res.pesan, res.status === "SUCCESS" ? "success" : "error");
+        if (res.status === "SUCCESS") {
+          document.getElementById('modalDevSettings').style.display = 'none';
+        }
+      })
+      .simpanDevSettings(emailDev, phoneDev, ccEmails, showContact);
+  }
+
+  function bukaModalGantiPassDev() {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res) {
+          document.getElementById('devNewUser').value = res.user || 'dev';
+          document.getElementById('devNewPass').value = res.pass || '';
+        }
+        document.getElementById('modalDevPass').style.display = 'flex';
+      })
+      .getKredensialDev();
+  }
+
+  function eksekusiSimpanKredensialDev() {
+    const userBaru = document.getElementById('devNewUser').value.trim();
+    const passBaru = document.getElementById('devNewPass').value.trim();
+
+    if (!userBaru || !passBaru) {
+      notifyDev('Username dan Password baru wajib diisi!', 'error');
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler(res => {
+        notifyDev(res.pesan, res.status === "SUCCESS" ? "success" : "error");
+        if (res.status === "SUCCESS") {
+          document.getElementById('modalDevPass').style.display = 'none';
+        }
+      })
+      .ubahKredensialDev(userBaru, passBaru);
+  }
+
+  function toggleStatusDev(username, statusBaru) {
+    notifyDev('⏳ Mengubah status akun...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        notifyDev(res.pesan, res.status === 'SUCCESS' ? 'success' : 'error');
+        muatDataDeveloper();
+      })
+      .ubahStatusUser(username, statusBaru);
+  }
+
+  function eksekusiHapusPermanen(username, namaToko) {
+    const konfirmasi = confirm(`⚠️ PERINGATAN HAPUS PERMANEN!\n\nApakah Anda yakin ingin menghapus toko "${namaToko}" (Username: ${username})?\n\nProses ini akan menghapus:\n1. Baris akun dari pendaftaran master\n2. Spreadsheet Database Toko di Drive\n3. Folder Drive Toko secara permanen.`);
+    if (!konfirmasi) return;
+
+    notifyDev('⏳ Menghapus akun & data drive...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        notifyDev(res.pesan, res.status === 'SUCCESS' ? 'success' : 'error');
+        muatDataDeveloper();
+      })
+      .hapusUserPermanen(username);
+  }
+
+  function bukaModalEmailDev(email, namaToko) {
+    if (!email) { notifyDev('Email user tidak ditemukan!', 'error'); return; }
+    document.getElementById('devTargetEmail').value = email;
+    document.getElementById('devSubjekEmail').value = `Informasi Akun KU-GADAI Pro - ${namaToko}`;
+    document.getElementById('devIsiPesanEmail').value = `Halo Admin ${namaToko},\n\nBerikut informasi penting terkait akun penggunaan sistem KU-GADAI Pro Anda:\n\n[Tuliskan pesan / konfirmasi di sini]\n\nTerima kasih,\nTim Developer KU-GADAI Pro`;
+    document.getElementById('modalDevEmail').style.display = 'flex';
+  }
+
+  function eksekusiKirimEmailDev() {
+    const target = document.getElementById('devTargetEmail').value;
+    const subjek = document.getElementById('devSubjekEmail').value.trim();
+    const pesan = document.getElementById('devIsiPesanEmail').value.trim();
+
+    if (!subjek || !pesan) {
+      notifyDev('Subjek dan Isi Pesan wajib diisi!', 'error');
+      return;
+    }
+
+    notifyDev('⏳ Mengirim pesan email...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        notifyDev(res.pesan, res.status === "SUCCESS" ? "success" : "error");
+        if (res.status === "SUCCESS") {
+          document.getElementById('modalDevEmail').style.display = 'none';
+          if (typeof muatRiwayatDev === 'function') muatRiwayatDev();
+        }
+      })
+      .kirimPesanEmailUserDev(target, subjek, pesan);
+  }
+</script>

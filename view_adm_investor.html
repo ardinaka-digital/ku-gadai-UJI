@@ -1,0 +1,653 @@
+<!--
+============================================================================
+FILE          : view_adm_investor.html
+MODULE        : Pengelolaan Modal Investor, Hutang Bank, & Bagi Hasil (Pro Upgraded)
+DEVELOPER     : ardinakadigital@gmail.com
+============================================================================
+-->
+<div id="sub-investor" class="tab-content">
+  <!-- RINGKASAN MODAL -->
+  <div class="stats-grid">
+    <div class="stat-card"><h3>Total Modal Disetor</h3><p id="statTotalModal" style="color:var(--primary);">Rp 0</p></div>
+    <div class="stat-card"><h3>Dana Investor</h3><p id="statModalInvestor" style="color:#38bdf8;">Rp 0</p></div>
+    <div class="stat-card"><h3>Hutang Bank</h3><p id="statHutangBank" style="color:#f59e0b;">Rp 0</p></div>
+    <div class="stat-card"><h3>Modal Sendiri</h3><p id="statModalSendiri">Rp 0</p></div>
+  </div>
+
+  <div class="form-grid-2">
+    <!-- FORM INPUT DANA MODAL BARU -->
+    <div class="card-box">
+      <h2><i class="fa-solid fa-hand-holding-dollar"></i> Input Suntikan Modal / Bank Baru</h2>
+      
+      <div class="form-group-a">
+        <label>Tipe Sumber Dana</label>
+        <select id="mTipeSumber" class="form-control-a" onchange="toggleFormModalLabel(this.value)">
+          <option value="INVESTOR" selected>INVESTOR (Bagi Hasil / Dividen)</option>
+          <option value="HUTANG_BANK">HUTANG BANK (Pinjaman / Kewajiban)</option>
+          <option value="MODAL_SENDIRI">MODAL SENDIRI / OWNER</option>
+        </select>
+      </div>
+
+      <div class="form-group-a">
+        <label id="lblNamaSumber">Nama Investor / Pemberi Dana</label>
+        <input type="text" id="mNamaSumber" class="form-control-a" placeholder="Contoh: Bpk. Budi / PT Finance">
+      </div>
+
+      <div class="form-group-a">
+        <label>Plafon Modal Disetor (Rp)</label>
+        <input type="text" id="mPlafon" class="form-control-a" placeholder="Rp 0" oninput="formatCurrencyInput(this)">
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <div class="form-group-a">
+          <label>Bunga / Bagi Hasil (% / Thn)</label>
+          <input type="number" id="mRate" class="form-control-a" value="12" step="0.1">
+        </div>
+        <div class="form-group-a">
+          <label>Tenor Kontrak (Bulan)</label>
+          <input type="number" id="mTenor" class="form-control-a" value="12">
+        </div>
+      </div>
+
+      <div class="form-group-a">
+        <label>Tanggal Mulai Kontrak</label>
+        <input type="date" id="mTglMulai" class="form-control-a">
+      </div>
+
+      <div class="form-group-a">
+        <label>Catatan / Perjanjian</label>
+        <input type="text" id="mCatatan" class="form-control-a" placeholder="Contoh: Pembayaran dividen tgl 25 tiap bulan">
+      </div>
+
+      <button onclick="simpanModalSuntikan()" style="width:100%; margin-top:10px; padding:12px; font-size:13px; background:var(--primary); border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;">
+        <i class="fa-solid fa-floppy-disk"></i> SIMPAN & MASUKKAN KE KAS OPERASIONAL
+      </button>
+    </div>
+
+    <!-- TABEL LIST MODAL & INVESTOR -->
+    <div class="card-box">
+      <h2><i class="fa-solid fa-users-rectangle"></i> Daftar Modal & Kewajiban Aktif</h2>
+      <div style="overflow-x:auto;">
+        <table class="table-gadai">
+          <thead>
+            <tr>
+              <th>Sumber Dana</th>
+              <th>Plafon & Rate</th>
+              <th>Estimasi / Bln</th>
+              <th>Mulai & Tempo</th>
+              <th>Status</th>
+              <th>Aksi Pengelolaan</th>
+            </tr>
+          </thead>
+          <tbody id="modalTable">
+            <tr><td colspan="6">⏳ Memuat data modal & investor...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL POPUP EDIT DATA INVESTOR / MODAL -->
+<div id="modalEditInvestor" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.75); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card, #1e293b); width:90%; max-width:520px; padding:24px; border-radius:16px; border:1px solid var(--border-color, #334155); color:var(--text-main, #f8fafc); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5);">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color, #334155); padding-bottom:12px; margin-bottom:16px;">
+      <h3 style="font-size:16px; font-weight:bold; color:var(--primary, #10b981); display:flex; align-items:center; gap:8px; margin:0;">
+        <i class="fa-solid fa-pen-to-square"></i> Edit Data Investor / Modal
+      </h3>
+      <button onclick="tutupModalEditInvestor()" style="background:transparent; border:none; color:var(--text-muted, #94a3b8); font-size:18px; cursor:pointer;">&times;</button>
+    </div>
+
+    <input type="hidden" id="editIdModal">
+
+    <div class="form-group-a" style="margin-bottom:12px;">
+      <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Tipe Sumber Dana</label>
+      <select id="editTipeSumber" class="form-control-a">
+        <option value="INVESTOR">INVESTOR (Bagi Hasil / Dividen)</option>
+        <option value="HUTANG_BANK">HUTANG BANK (Pinjaman / Kewajiban)</option>
+        <option value="MODAL_SENDIRI">MODAL SENDIRI / OWNER</option>
+      </select>
+    </div>
+
+    <div class="form-group-a" style="margin-bottom:12px;">
+      <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Nama Investor / Lembaga</label>
+      <input type="text" id="editNamaSumber" class="form-control-a">
+    </div>
+
+    <div class="form-group-a" style="margin-bottom:12px;">
+      <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Plafon Modal (Rp)</label>
+      <input type="text" id="editPlafon" class="form-control-a" oninput="formatCurrencyInput(this)">
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:12px;">
+      <div class="form-group-a">
+        <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Rate Bagi Hasil (% / Thn)</label>
+        <input type="number" id="editRate" class="form-control-a" step="0.1">
+      </div>
+      <div class="form-group-a">
+        <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Tenor (Bulan)</label>
+        <input type="number" id="editTenor" class="form-control-a">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:12px;">
+      <div class="form-group-a">
+        <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Tanggal Mulai</label>
+        <input type="date" id="editTglMulai" class="form-control-a">
+      </div>
+      <div class="form-group-a">
+        <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Status Modal</label>
+        <select id="editStatusModal" class="form-control-a">
+          <option value="Aktif">Aktif</option>
+          <option value="Lunas">Lunas / Selesai</option>
+          <option value="Nonaktif">Nonaktif</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-group-a" style="margin-bottom:16px;">
+      <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Catatan / Perjanjian</label>
+      <input type="text" id="editCatatan" class="form-control-a">
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+      <button onclick="tutupModalEditInvestor()" style="padding:10px; background:transparent; border:1px solid var(--border-color, #334155); border-radius:8px; color:var(--text-muted, #94a3b8); font-weight:bold; cursor:pointer;">Batal</button>
+      <button onclick="eksekusiUpdateModal()" style="padding:10px; background:var(--primary, #10b981); border:none; border-radius:8px; color:white; font-weight:bold; cursor:pointer;">
+        <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL POPUP REVIEW & PEMBAYARAN DIVIDEN / BAGI HASIL -->
+<div id="modalBayarDividen" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card, #1e293b); width:92%; max-width:560px; padding:24px; border-radius:16px; border:1px solid var(--border-color, #334155); color:var(--text-main, #f8fafc); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); max-height:90vh; overflow-y:auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color, #334155); padding-bottom:12px; margin-bottom:16px;">
+      <h3 style="font-size:16px; font-weight:bold; color:#38bdf8; display:flex; align-items:center; gap:8px; margin:0;">
+        <i class="fa-solid fa-calculator"></i> Review & Bayar Dividen / Bagi Hasil
+      </h3>
+      <button onclick="tutupModalBayarDividen()" style="background:transparent; border:none; color:var(--text-muted, #94a3b8); font-size:18px; cursor:pointer;">&times;</button>
+    </div>
+
+    <input type="hidden" id="divIdModal">
+    <input type="hidden" id="divTipeSumber">
+
+    <div style="background:var(--bg-inner, #0f172a); padding:12px 16px; border-radius:10px; border:1px solid var(--border-color, #334155); margin-bottom:16px; font-size:12px; line-height:1.6;">
+      <div style="display:flex; justify-content:space-between;">
+        <span style="color:var(--text-muted, #94a3b8);">Nama Penerima:</span>
+        <b id="lblDivNamaSumber" style="color:#f8fafc;">-</b>
+      </div>
+      <div style="display:flex; justify-content:space-between;">
+        <span style="color:var(--text-muted, #94a3b8);">Plafon Modal:</span>
+        <b id="lblDivPlafon" style="color:var(--primary, #10b981);">Rp 0</b>
+      </div>
+      <div style="display:flex; justify-content:space-between;">
+        <span style="color:var(--text-muted, #94a3b8);">Estimasi Standar / Bln:</span>
+        <b id="lblDivEstimasi" style="color:#f59e0b;">Rp 0</b>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:12px;">
+      <div class="form-group-a">
+        <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Nominal Dividen Kotor (Rp)</label>
+        <input type="text" id="divNominalKotor" class="form-control-a" placeholder="Rp 0" oninput="formatCurrencyInput(this); hitungReviewDividen();">
+      </div>
+      <div class="form-group-a">
+        <label style="font-size:12px; color:#ef4444;">Potongan Biaya / Pajak (Rp)</label>
+        <input type="text" id="divPotongan" class="form-control-a" placeholder="Rp 0" oninput="formatCurrencyInput(this); hitungReviewDividen();">
+      </div>
+    </div>
+
+    <div class="form-group-a" style="margin-bottom:12px;">
+      <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Periode / Bulan Pembayaran</label>
+      <input type="text" id="divKeterangan" class="form-control-a" placeholder="Contoh: Bagi Hasil Bulan September 2026">
+    </div>
+
+    <div style="background:linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(56, 189, 248, 0.1)); padding:14px; border-radius:12px; border:1px solid #10b981; margin-bottom:16px;">
+      <div style="font-size:11px; font-weight:bold; color:var(--primary, #10b981); text-transform:uppercase; margin-bottom:8px; letter-spacing:0.5px;">
+        🔍 Pratinjau Ringkasan Transaksi Kas
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
+        <span style="color:var(--text-muted, #94a3b8);">Beban Dividen Kotor:</span>
+        <span id="prevDivKotor" style="font-weight:bold;">Rp 0</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
+        <span style="color:#ef4444;">Potongan / Retainage (-):</span>
+        <span id="prevDivPotongan" style="color:#ef4444; font-weight:bold;">Rp 0</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:bold; border-top:1px dashed var(--border-color, #334155); padding-top:6px; margin-top:4px;">
+        <span style="color:#f8fafc;">Kas Keluar Bersih (Net Outflow):</span>
+        <span id="prevDivBersih" style="color:#38bdf8;">Rp 0</span>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+      <button onclick="tutupModalBayarDividen()" style="padding:11px; background:transparent; border:1px solid var(--border-color, #334155); border-radius:10px; color:var(--text-muted, #94a3b8); font-weight:bold; cursor:pointer;">Batal</button>
+      <button onclick="eksekusiBayarDividen()" style="padding:11px; background:#0284c7; border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+        <i class="fa-solid fa-paper-plane"></i> Konfirmasi & Bayar Kas
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL POPUP HAPUS DATA INVESTOR / MODAL -->
+<div id="modalHapusInvestor" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:99999; justify-content:center; align-items:center;">
+  <div style="background:var(--bg-card, #1e293b); width:92%; max-width:540px; padding:24px; border-radius:16px; border:1px solid #ef4444; color:var(--text-main, #f8fafc); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); max-height:90vh; overflow-y:auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color, #334155); padding-bottom:12px; margin-bottom:16px;">
+      <h3 style="font-size:16px; font-weight:bold; color:#ef4444; display:flex; align-items:center; gap:8px; margin:0;">
+        <i class="fa-solid fa-trash-can"></i> Hapus Data Modal / Investor
+      </h3>
+      <button onclick="tutupModalHapusInvestor()" style="background:transparent; border:none; color:var(--text-muted, #94a3b8); font-size:18px; cursor:pointer;">&times;</button>
+    </div>
+
+    <input type="hidden" id="hapusIdModal">
+
+    <div style="background:var(--bg-inner, #0f172a); padding:12px 16px; border-radius:10px; border:1px solid var(--border-color, #334155); margin-bottom:16px; font-size:12px; line-height:1.6;">
+      <div style="display:flex; justify-content:space-between;">
+        <span style="color:var(--text-muted, #94a3b8);">Sumber Dana:</span>
+        <b id="lblHapusNamaSumber" style="color:#f8fafc;">-</b>
+      </div>
+      <div style="display:flex; justify-content:space-between;">
+        <span style="color:var(--text-muted, #94a3b8);">Plafon Modal:</span>
+        <b id="lblHapusPlafon" style="color:var(--primary, #10b981);">Rp 0</b>
+      </div>
+    </div>
+
+    <div class="form-group-a" style="margin-bottom:14px;">
+      <label style="font-size:12px; font-weight:bold; color:var(--text-main, #f8fafc); margin-bottom:8px; display:block;">Pilih Jenis Penghapusan:</label>
+      
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <label style="display:flex; align-items:flex-start; gap:10px; background:var(--bg-inner, #0f172a); padding:12px; border-radius:10px; border:1px solid var(--border-color, #334155); cursor:pointer;">
+          <input type="radio" name="radioTipeHapus" value="CATAT_RIWAYAT" onchange="updateViewOpsiHapus('CATAT_RIWAYAT')" style="margin-top:3px; accent-color:#ef4444;">
+          <div>
+            <b style="font-size:13px; color:#f8fafc;">Catat Riwayat Penghapusan (Audit Pengembalian Modal)</b>
+            <p style="font-size:11px; color:var(--text-muted, #94a3b8); margin-top:2px;">
+              Penghapusan resmi yang mencatat transaksi pengembalian modal di jurnal kas.
+            </p>
+          </div>
+        </label>
+
+        <label style="display:flex; align-items:flex-start; gap:10px; background:var(--bg-inner, #0f172a); padding:12px; border-radius:10px; border:1px solid var(--border-color, #334155); cursor:pointer;">
+          <input type="radio" name="radioTipeHapus" value="PENCATATAN_SALAH" checked onchange="updateViewOpsiHapus('PENCATATAN_SALAH')" style="margin-top:3px; accent-color:#f59e0b;">
+          <div>
+            <b style="font-size:13px; color:#f8fafc;">Hapus Karena Kesalahan Input (Koreksi)</b>
+            <p style="font-size:11px; color:var(--text-muted, #94a3b8); margin-top:2px;">
+              Koreksi data karena salah ketik/salah data saat input awal.
+            </p>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div id="boxWarningHapusCatat" style="display:none; background:rgba(239, 68, 68, 0.12); border:1px solid #ef4444; padding:12px; border-radius:10px; font-size:12px; color:#fca5a5; line-height:1.5; margin-bottom:14px;">
+      <i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>
+      <b>Peringatan Dampak Penghapusan:</b><br>
+      Proses ini akan menghapus data modal dari daftar modal aktif serta mencatat pengembalian modal pada jurnal kas.
+    </div>
+
+    <div id="boxWarningHapusSalah" style="display:block; background:rgba(245, 158, 11, 0.12); border:1px solid #f59e0b; padding:12px; border-radius:10px; font-size:12px; color:#fde047; line-height:1.5; margin-bottom:14px;">
+      <i class="fa-solid fa-circle-info" style="margin-right:6px;"></i>
+      <b>Keterangan Koreksi:</b><br>
+      Sistem akan melakukan koreksi jurnal otomatis dengan keterangan: <b>"Hapus karena pencatatan salah input"</b>.
+    </div>
+
+    <div class="form-group-a" style="margin-bottom:16px;">
+      <label style="font-size:12px; color:var(--text-muted, #94a3b8);">Catatan Alasan Penghapusan (Opsional)</label>
+      <input type="text" id="hapusCatatanAlasan" class="form-control-a" placeholder="Contoh: Salah memasukkan nominal plafon">
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+      <button onclick="tutupModalHapusInvestor()" style="padding:11px; background:transparent; border:1px solid var(--border-color, #334155); border-radius:10px; color:var(--text-muted, #94a3b8); font-weight:bold; cursor:pointer;">Batal</button>
+      <button onclick="eksekusiHapusInvestor()" style="padding:11px; background:#ef4444; border:none; border-radius:10px; color:white; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+        <i class="fa-solid fa-trash-can"></i> Konfirmasi Hapus
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let cacheModalList = [];
+
+  // Helper aman untuk konversi string format Rp ke Angka
+  function safeParseNominal(val) {
+    if (typeof window.parseNominal === 'function') {
+      return window.parseNominal(val);
+    }
+    if (typeof parseNominal === 'function') {
+      return parseNominal(val);
+    }
+    if (!val) return 0;
+    let str = val.toString().replace(/[^0-9,-]/g, '').replace(',', '.');
+    return parseFloat(str) || 0;
+  }
+
+  // Trigger global update saldo realtime ke menu Input Pinjaman Baru
+  function triggerUpdateSaldoRealtime() {
+    if (typeof window.muatSaldoRealtimeInput === 'function') {
+      window.muatSaldoRealtimeInput();
+    } else if (typeof muatSaldoRealtimeInput === 'function') {
+      muatSaldoRealtimeInput();
+    }
+    window.dispatchEvent(new CustomEvent('updateSaldoKas'));
+  }
+
+  function toggleFormModalLabel(val) {
+    const lbl = document.getElementById('lblNamaSumber');
+    if (!lbl) return;
+    if (val === 'INVESTOR') lbl.innerText = 'Nama Investor / Pemberi Dana';
+    else if (val === 'HUTANG_BANK') lbl.innerText = 'Nama Bank / Lembaga Keuangan';
+    else lbl.innerText = 'Keterangan Modal Owner';
+  }
+
+  function muatDataInvestorModal() {
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    if (!dbId) return;
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS") {
+          const s = res.summaryModal || {};
+          document.getElementById('statTotalModal').innerText = 'Rp ' + (s.totalModalAktif || 0).toLocaleString('id-ID');
+          document.getElementById('statModalInvestor').innerText = 'Rp ' + (s.totalInvestor || 0).toLocaleString('id-ID');
+          document.getElementById('statHutangBank').innerText = 'Rp ' + (s.totalHutangBank || 0).toLocaleString('id-ID');
+          document.getElementById('statModalSendiri').innerText = 'Rp ' + (s.totalModalSendiri || 0).toLocaleString('id-ID');
+
+          cacheModalList = res.modalList || [];
+          renderTabelModal(cacheModalList);
+          
+          // Ikut perbarui saldo kas realtime di menu input
+          triggerUpdateSaldoRealtime();
+        } else {
+          if (typeof showToast === 'function') showToast(res ? res.pesan : 'Gagal muat data investor', 'error');
+        }
+      })
+      .getDaftarModal(dbId);
+  }
+
+  function renderTabelModal(list) {
+    const tbody = document.getElementById('modalTable');
+    if (!tbody) return;
+
+    if (!list || list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--text-muted, #94a3b8);">Belum ada data suntikan modal / investor.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '';
+    list.forEach(m => {
+      const isLunas = m.statusModal === 'Lunas' || m.statusModal === 'Nonaktif';
+      const badgeClass = m.statusModal === 'Aktif' ? 'badge-aktif' : 'badge-selesai';
+
+      tbody.innerHTML += `
+        <tr>
+          <td>
+            <b>${m.namaSumber}</b><br>
+            <span class="${badgeClass}" style="font-size:9px;">${m.tipeSumber} • ${m.statusModal}</span>
+          </td>
+          <td>
+            <b>Rp ${Number(m.plafon).toLocaleString('id-ID')}</b><br>
+            <small style="color:var(--text-muted, #94a3b8);">${m.ratePersen}% / Thn (${m.tenorBulan} Bln)</small>
+          </td>
+          <td>
+            <b style="color:#ef4444;">Rp ${Number(m.estimasiKewajibanBulan).toLocaleString('id-ID')}</b>
+          </td>
+          <td>
+            <small>Mulai: ${m.tglMulaiStr}</small><br>
+            <small style="color:var(--text-muted, #94a3b8);">Jatuh Tempo: ${m.tglJatuhTempoStr}</small>
+          </td>
+          <td>
+            <span style="font-weight:bold; font-size:11px; color:${m.statusModal === 'Aktif' ? 'var(--primary, #10b981)' : '#94a3b8'};">${m.statusModal}</span>
+          </td>
+          <td>
+            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+              <button class="btn-action btn-pay" style="padding:5px 9px; font-size:11px;" onclick="bukaModalBayarDividen('${m.idModal}')">
+                <i class="fa-solid fa-coins"></i> Bayar Dividen
+              </button>
+              <button class="btn-action" style="background:#0284c7; color:white; padding:5px 9px; font-size:11px; border:none; border-radius:6px; cursor:pointer;" onclick="bukaModalEditInvestor('${m.idModal}')">
+                <i class="fa-solid fa-pen-to-square"></i> Edit
+              </button>
+              <button class="btn-action" style="background:#ef4444; color:white; padding:5px 9px; font-size:11px; border:none; border-radius:6px; cursor:pointer;" onclick="bukaModalHapusInvestor('${m.idModal}')">
+                <i class="fa-solid fa-trash"></i> Hapus
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    });
+  }
+
+  function simpanModalSuntikan() {
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    const form = {
+      tipeSumber: document.getElementById('mTipeSumber').value,
+      namaSumber: document.getElementById('mNamaSumber').value.trim(),
+      plafonModal: safeParseNominal(document.getElementById('mPlafon').value),
+      bungaBagiHasil: document.getElementById('mRate').value,
+      tenorBulan: document.getElementById('mTenor').value,
+      tglMulai: document.getElementById('mTglMulai').value,
+      catatan: document.getElementById('mCatatan').value.trim()
+    };
+
+    if (!form.namaSumber || !form.plafonModal) {
+      if (typeof showToast === 'function') showToast('Lengkapi Nama Sumber & Plafon Modal!', 'error'); 
+      return;
+    }
+
+    if (typeof showToast === 'function') showToast('⏳ Menyimpan data modal...', 'info');
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.status === "SUCCESS") {
+          if (typeof showToast === 'function') showToast(res.pesan, 'success');
+          document.getElementById('mNamaSumber').value = '';
+          document.getElementById('mPlafon').value = '';
+          document.getElementById('mCatatan').value = '';
+          muatDataInvestorModal();
+          triggerUpdateSaldoRealtime();
+        } else {
+          if (typeof showToast === 'function') showToast(res ? res.pesan : 'Gagal menyimpan', 'error');
+        }
+      })
+      .simpanModalBaru(dbId, form);
+  }
+
+  function bukaModalEditInvestor(idModal) {
+    const m = cacheModalList.find(item => item.idModal === idModal);
+    if (!m) {
+      if (typeof showToast === 'function') showToast('Data investor tidak ditemukan!', 'error');
+      return;
+    }
+
+    document.getElementById('editIdModal').value = m.idModal;
+    document.getElementById('editTipeSumber').value = m.tipeSumber || 'INVESTOR';
+    document.getElementById('editNamaSumber').value = m.namaSumber || '';
+    document.getElementById('editPlafon').value = 'Rp ' + Number(m.plafon || 0).toLocaleString('id-ID');
+    document.getElementById('editRate').value = m.ratePersen || 0;
+    document.getElementById('editTenor').value = m.tenorBulan || 12;
+    document.getElementById('editStatusModal').value = m.statusModal || 'Aktif';
+    document.getElementById('editCatatan').value = m.catatan || '';
+
+    if (m.tglMulaiStr) {
+      const parts = m.tglMulaiStr.split(/[\/\-]/);
+      if (parts.length === 3) {
+        document.getElementById('editTglMulai').value = `${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
+      } else {
+        document.getElementById('editTglMulai').value = new Date().toISOString().split('T')[0];
+      }
+    }
+
+    document.getElementById('modalEditInvestor').style.display = 'flex';
+  }
+
+  function tutupModalEditInvestor() {
+    document.getElementById('modalEditInvestor').style.display = 'none';
+  }
+
+  function eksekusiUpdateModal() {
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    const form = {
+      idModal: document.getElementById('editIdModal').value,
+      tipeSumber: document.getElementById('editTipeSumber').value,
+      namaSumber: document.getElementById('editNamaSumber').value.trim(),
+      plafonModal: safeParseNominal(document.getElementById('editPlafon').value),
+      bungaBagiHasil: document.getElementById('editRate').value,
+      tenorBulan: document.getElementById('editTenor').value,
+      tglMulai: document.getElementById('editTglMulai').value,
+      statusModal: document.getElementById('editStatusModal').value,
+      catatan: document.getElementById('editCatatan').value.trim()
+    };
+
+    if (!form.namaSumber || form.plafonModal <= 0) {
+      if (typeof showToast === 'function') showToast('Nama investor dan plafon modal harus diisi!', 'error');
+      return;
+    }
+
+    tutupModalEditInvestor();
+    if (typeof showToast === 'function') showToast('⏳ Memperbarui data modal...', 'info');
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (typeof showToast === 'function') showToast(res.pesan, res.status === 'SUCCESS' ? 'success' : 'error');
+        muatDataInvestorModal();
+        triggerUpdateSaldoRealtime();
+      })
+      .updateModalData(dbId, form);
+  }
+
+  function bukaModalBayarDividen(idModal) {
+    const m = cacheModalList.find(item => item.idModal === idModal);
+    if (!m) {
+      if (typeof showToast === 'function') showToast('Data investor tidak ditemukan!', 'error');
+      return;
+    }
+
+    document.getElementById('divIdModal').value = m.idModal;
+    document.getElementById('divTipeSumber').value = m.tipeSumber;
+    document.getElementById('lblDivNamaSumber').innerText = `${m.namaSumber} (${m.tipeSumber})`;
+    document.getElementById('lblDivPlafon').innerText = 'Rp ' + Number(m.plafon || 0).toLocaleString('id-ID');
+    document.getElementById('lblDivEstimasi').innerText = 'Rp ' + Number(m.estimasiKewajibanBulan || 0).toLocaleString('id-ID');
+
+    document.getElementById('divNominalKotor').value = 'Rp ' + Number(m.estimasiKewajibanBulan || 0).toLocaleString('id-ID');
+    document.getElementById('divPotongan').value = 'Rp 0';
+
+    const now = new Date();
+    const bulanArr = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    document.getElementById('divKeterangan').value = `Bagi Hasil Bulan ${bulanArr[now.getMonth()]} ${now.getFullYear()}`;
+
+    hitungReviewDividen();
+    document.getElementById('modalBayarDividen').style.display = 'flex';
+  }
+
+  function tutupModalBayarDividen() {
+    document.getElementById('modalBayarDividen').style.display = 'none';
+  }
+
+  function hitungReviewDividen() {
+    const kotor = safeParseNominal(document.getElementById('divNominalKotor').value);
+    const potongan = safeParseNominal(document.getElementById('divPotongan').value);
+    const bersih = Math.max(0, kotor - potongan);
+
+    document.getElementById('prevDivKotor').innerText = 'Rp ' + kotor.toLocaleString('id-ID');
+    document.getElementById('prevDivPotongan').innerText = 'Rp ' + potongan.toLocaleString('id-ID');
+    document.getElementById('prevDivBersih').innerText = 'Rp ' + bersih.toLocaleString('id-ID');
+  }
+
+  function eksekusiBayarDividen() {
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    const payload = {
+      idModal: document.getElementById('divIdModal').value,
+      tipeSumber: document.getElementById('divTipeSumber').value,
+      namaSumber: document.getElementById('lblDivNamaSumber').innerText,
+      nominalKotor: safeParseNominal(document.getElementById('divNominalKotor').value),
+      potonganBiaya: safeParseNominal(document.getElementById('divPotongan').value),
+      nominalBersih: safeParseNominal(document.getElementById('prevDivBersih').innerText),
+      keterangan: document.getElementById('divKeterangan').value.trim()
+    };
+
+    if (payload.nominalKotor <= 0) {
+      if (typeof showToast === 'function') showToast('Nominal dividen kotor harus lebih besar dari 0!', 'error');
+      return;
+    }
+
+    tutupModalBayarDividen();
+    if (typeof showToast === 'function') showToast('⏳ Memproses pembayaran bagi hasil...', 'info');
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (typeof showToast === 'function') showToast(res.pesan, res.status === 'SUCCESS' ? 'success' : 'error');
+        muatDataInvestorModal();
+        triggerUpdateSaldoRealtime();
+      })
+      .bayarBagiHasilPro(dbId, payload);
+  }
+
+  function bukaModalHapusInvestor(idModal) {
+    const m = cacheModalList.find(item => item.idModal === idModal);
+    if (!m) {
+      if (typeof showToast === 'function') showToast('Data investor tidak ditemukan!', 'error');
+      return;
+    }
+
+    document.getElementById('hapusIdModal').value = m.idModal;
+    document.getElementById('lblHapusNamaSumber').innerText = `${m.namaSumber} (${m.tipeSumber})`;
+    document.getElementById('lblHapusPlafon').innerText = 'Rp ' + Number(m.plafon || 0).toLocaleString('id-ID');
+    document.getElementById('hapusCatatanAlasan').value = '';
+
+    const radios = document.getElementsByName('radioTipeHapus');
+    for (let r of radios) {
+      if (r.value === 'PENCATATAN_SALAH') r.checked = true;
+    }
+    updateViewOpsiHapus('PENCATATAN_SALAH');
+
+    document.getElementById('modalHapusInvestor').style.display = 'flex';
+  }
+
+  function tutupModalHapusInvestor() {
+    document.getElementById('modalHapusInvestor').style.display = 'none';
+  }
+
+  function updateViewOpsiHapus(tipe) {
+    const boxCatat = document.getElementById('boxWarningHapusCatat');
+    const boxSalah = document.getElementById('boxWarningHapusSalah');
+
+    if (tipe === 'CATAT_RIWAYAT') {
+      boxCatat.style.display = 'block';
+      boxSalah.style.display = 'none';
+    } else {
+      boxCatat.style.display = 'none';
+      boxSalah.style.display = 'block';
+    }
+  }
+
+  function eksekusiHapusInvestor() {
+    const dbId = (typeof getActiveDbId === 'function') ? getActiveDbId() : ((typeof sessionUser !== 'undefined' && sessionUser.dbId) ? sessionUser.dbId : sessionStorage.getItem('kg_dbId'));
+    const idModal = document.getElementById('hapusIdModal').value;
+
+    let tipeHapus = 'PENCATATAN_SALAH';
+    const radios = document.getElementsByName('radioTipeHapus');
+    for (let r of radios) {
+      if (r.checked) {
+        tipeHapus = r.value;
+        break;
+      }
+    }
+
+    const catatanAlasan = document.getElementById('hapusCatatanAlasan').value.trim();
+
+    const payload = {
+      idModal: idModal,
+      tipeHapus: tipeHapus,
+      catatanAlasan: catatanAlasan
+    };
+
+    tutupModalHapusInvestor();
+    if (typeof showToast === 'function') showToast('⏳ Memproses penghapusan data modal...', 'info');
+
+    google.script.run
+      .withSuccessHandler(res => {
+        if (typeof showToast === 'function') showToast(res.pesan, res.status === 'SUCCESS' ? 'success' : 'error');
+        muatDataInvestorModal();
+        triggerUpdateSaldoRealtime();
+      })
+      .hapusModalData(dbId, payload);
+  }
+</script>
