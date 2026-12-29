@@ -3,41 +3,10 @@
  * FILE          : adm_transaksi.gs
  * MODULE        : Operasional Transaksi Gadai, Cicilan, Edit, & Nota A4 Full Data
  * DEVELOPER     : ardinakadigital@gmail.com
+ * UPDATED       : Tahap 1 — Fix bug baca saldoAkhirKas pada getRealtimeSaldoKas
+ *                 & hapus duplikat getRiwayatBayarNasabah (gunakan versi nasabah.gs)
  * ============================================================================
  */
-
-function getRiwayatBayarNasabah(dbId, kodeTagihan, idTrx) {
-  try {
-    if (!dbId || String(dbId).trim() === "") return [];
-    var sheet = getStoreKeuanganSheet(dbId);
-    if (!sheet) return [];
-    
-    var lastRow = sheet.getLastRow();
-    if (lastRow <= 1) return [];
-
-    var fetchCols = Math.max(sheet.getLastColumn(), 7);
-    var data = sheet.getRange(2, 1, lastRow - 1, fetchCols).getValues();
-    var tz = getScriptTz();
-    var list = [];
-
-    for (var i = 0; i < data.length; i++) {
-      var idRef = safeVal(data[i][5], "").trim();
-      if (idRef === idTrx || idRef === kodeTagihan) {
-        list.push({
-          idJurnal: safeVal(data[i][0], "-"),
-          tanggal: formatDateSafe(data[i][1], tz),
-          kategori: safeVal(data[i][2], "-"),
-          keterangan: safeVal(data[i][3], "-"),
-          jumlah: safeNum(data[i][4], 0)
-        });
-      }
-    }
-    return list;
-  } catch (err) {
-    Logger.log("Error getRiwayatBayarNasabah: " + err.toString());
-    return [];
-  }
-}
 
 function simpanTransaksiBaru(dbId, form) {
   try {
@@ -88,15 +57,20 @@ function simpanTransaksiBaru(dbId, form) {
     var tglAkadFormatted = Utilities.formatDate(tglAkad, tz, "dd/MM/yyyy");
 
     var catatanDefisit = safeVal(form.catatanDefisit, "");
-    
-    // Validasi Saldo Defisit Aman
+
+    // Validasi Saldo Defisit Aman (FIX: baca saldoAkhirKas / saldoKasBersih)
     var realTimeBalance = 0;
     if (typeof getRealtimeSaldoKas === 'function') {
       var resSaldo = getRealtimeSaldoKas(dbId);
       if (typeof resSaldo === 'number') {
         realTimeBalance = resSaldo;
       } else if (typeof resSaldo === 'object' && resSaldo !== null) {
-        realTimeBalance = safeNum(resSaldo.saldo || resSaldo.totalSaldo || resSaldo.sisaSaldo || resSaldo.totalKas, 0);
+        var rawSaldo = resSaldo.saldoAkhirKas !== undefined
+          ? resSaldo.saldoAkhirKas
+          : (resSaldo.saldoKasBersih !== undefined
+            ? resSaldo.saldoKasBersih
+            : (resSaldo.saldo || resSaldo.totalSaldo || resSaldo.sisaSaldo || resSaldo.totalKas));
+        realTimeBalance = safeNum(rawSaldo, 0);
       } else {
         realTimeBalance = safeNum(resSaldo, 0);
       }
@@ -124,7 +98,7 @@ function simpanTransaksiBaru(dbId, form) {
       logCatatan, labelJangkaWaktu, nominalBunga
     ]);
 
-    // Pencatatan Jurnal Keuangan
+    // Pencatatan Jurnal Keuangan (Gross-Up: kas keluar plafon, kas masuk bunga+admin+adendum)
     if (typeof catatJurnalKeuangan === 'function') {
       catatJurnalKeuangan(dbId, "PENYALURAN_PINJAMAN", "Pencairan Pinjaman " + idTrx + " (" + form.namaNasabah + ")" + (catatanDefisit ? " [DEFICIT]" : ""), plafon, idTrx);
       if (adminFee > 0) catatJurnalKeuangan(dbId, "PENDAPATAN_ADMIN", "Pendapatan Admin Pinjaman " + idTrx, adminFee, idTrx);
@@ -132,11 +106,11 @@ function simpanTransaksiBaru(dbId, form) {
       if (adendumFee > 0) catatJurnalKeuangan(dbId, "PENDAPATAN_ADENDUM", "Pendapatan Biaya Adendum " + idTrx, adendumFee, idTrx);
     }
 
-    return { 
-      status: "SUCCESS", 
+    return {
+      status: "SUCCESS",
       pesan: "Transaksi " + idTrx + " berhasil disimpan & dicatat ke Jurnal Keuangan!",
       idTrx: idTrx,
-      kodeTagihan: kodeTagihan 
+      kodeTagihan: kodeTagihan
     };
   } catch (err) {
     return { status: "FAILED", pesan: "Error Simpan: " + err.toString() };
@@ -198,7 +172,10 @@ function getTransaksiToko(dbId) {
       var tenorLabel = safeVal(row[24], "7 Hari");
       var nominalBunga = safeNum(row[25], Math.round(plafonVal * (bungaVal / 100)));
 
-      var riwayatBayar = (typeof getRiwayatBayarNasabah === 'function') ? getRiwayatBayarNasabah(dbId, kodeTagihan, idTrx) : [];
+      // Menggunakan getRiwayatBayarNasabah versi tunggal di nasabah.gs
+      var riwayatBayar = (typeof getRiwayatBayarNasabah === 'function')
+        ? getRiwayatBayarNasabah(dbId, kodeTagihan, idTrx)
+        : [];
 
       var diffDays = Math.ceil((today.getTime() - tglJatuhTempo.getTime()) / (1000 * 60 * 60 * 24));
       if (diffDays > 30 && statusTrx === "Aktif") {
@@ -261,7 +238,7 @@ function verifikasiPembayaran(dbId, rowNum, jenisAksi) {
       var parts = tenorLabel.split(" ");
       var val = Number(parts[0]) || 7;
       var unit = parts[1] || "Hari";
-      
+
       var newDueDate = hitungTanggalJatuhTempo(currentDueDate, val, unit);
       sheet.getRange(rowNum, 4).setValue(newDueDate);
       sheet.getRange(rowNum, 22).setValue("Aktif");
@@ -433,7 +410,7 @@ function getDaftarNasabah(dbId) {
       });
     }
     return { status: "SUCCESS", nasabahList: list };
-  } catch(e) {
+  } catch (e) {
     return { status: "FAILED", pesan: e.toString() };
   }
 }

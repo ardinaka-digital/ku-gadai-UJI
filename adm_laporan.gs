@@ -3,6 +3,8 @@
  * FILE          : adm_laporan.gs
  * MODULE        : Engine Generator Laporan Keuangan, Laba Rugi, & Arus Kas Real-Time
  * DEVELOPER     : ardinakadigital@gmail.com
+ * UPDATED       : Tahap 1 — Satu-satunya sumber getLaporanKeuanganAkuntabel &
+ *                 lengkapi kategori PENGURANGAN_MODAL + KOREKSI_SALAH_INPUT
  * ============================================================================
  */
 
@@ -16,6 +18,14 @@ function getExportLaporanDataFiltered(dbId, periodeType, tglAwal, tglAkhir) {
     var sheetJurnal = ss.getSheetByName("Data_Keuangan");
     var sheetTrx = ss.getSheetByName("Data_Transaksi");
 
+    // Pastikan batas kolom aman sebelum dibaca
+    if (sheetJurnal && sheetJurnal.getMaxColumns() < 7) {
+      sheetJurnal.insertColumnsAfter(sheetJurnal.getMaxColumns(), 7 - sheetJurnal.getMaxColumns());
+    }
+    if (sheetTrx && sheetTrx.getMaxColumns() < 26) {
+      sheetTrx.insertColumnsAfter(sheetTrx.getMaxColumns(), 26 - sheetTrx.getMaxColumns());
+    }
+
     var tz = (typeof getScriptTz === 'function') ? getScriptTz() : "Asia/Jakarta";
     var rangeDates = hitungRangeTanggalPeriode(periodeType, tglAwal, tglAkhir, tz);
     var dStart = rangeDates.start;
@@ -23,19 +33,36 @@ function getExportLaporanDataFiltered(dbId, periodeType, tglAwal, tglAkhir) {
 
     // 1. HITUNG SALDO AWAL KAS (KUMULATIF SEBELUM TANGGAL START)
     var saldoAwalKas = 0;
+    var dataJrnAll = [];
     if (sheetJurnal && sheetJurnal.getLastRow() > 1) {
-      var dataJrnAll = sheetJurnal.getRange(2, 1, sheetJurnal.getLastRow() - 1, 7).getValues();
+      var fetchColsJrn = Math.max(sheetJurnal.getLastColumn(), 7);
+      dataJrnAll = sheetJurnal.getRange(2, 1, sheetJurnal.getLastRow() - 1, fetchColsJrn).getValues();
       for (var a = 0; a < dataJrnAll.length; a++) {
         var tglA = parseDateRobust(dataJrnAll[a][1]);
         if (!tglA) continue;
 
         if (tglA < dStart) {
-          var katA = safeVal(dataJrnAll[a][2], "");
+          var katA = safeVal(dataJrnAll[a][2], "").toUpperCase().trim();
           var jmlA = safeNum(dataJrnAll[a][4], 0);
 
-          if (["KAS_MASUK_MODAL", "PELUNASAN_POKOK", "PENDAPATAN_ADMIN", "PENDAPATAN_BUNGA", "KAS_PERPANJANGAN", "PENDAPATAN_ADENDUM", "KAS_MASUK_LAIN"].indexOf(katA) !== -1) {
+          if ([
+            "KAS_MASUK_MODAL",
+            "PELUNASAN_POKOK",
+            "PENDAPATAN_ADMIN",
+            "PENDAPATAN_BUNGA",
+            "KAS_PERPANJANGAN",
+            "PENDAPATAN_ADENDUM",
+            "KAS_MASUK_LAIN"
+          ].indexOf(katA) !== -1) {
             saldoAwalKas += jmlA;
-          } else if (["PENYALURAN_PINJAMAN", "OPERASIONAL_KELUAR", "BEBAN_BUNGA_BANK", "BEBAN_BAGI_HASIL"].indexOf(katA) !== -1) {
+          } else if ([
+            "PENYALURAN_PINJAMAN",
+            "OPERASIONAL_KELUAR",
+            "BEBAN_BUNGA_BANK",
+            "BEBAN_BAGI_HASIL",
+            "PENGURANGAN_MODAL",
+            "KOREKSI_SALAH_INPUT"
+          ].indexOf(katA) !== -1) {
             saldoAwalKas -= jmlA;
           }
         }
@@ -46,7 +73,7 @@ function getExportLaporanDataFiltered(dbId, periodeType, tglAwal, tglAkhir) {
     var listJurnalFiltered = [];
     var totalDebetPeriode = 0;
     var totalKreditPeriode = 0;
-    
+
     // RINCIAN PENDAPATAN TERPISAH PERIODE INI
     var totalPendapatanBunga = 0;
     var totalPendapatanAdmin = 0;
@@ -58,48 +85,49 @@ function getExportLaporanDataFiltered(dbId, periodeType, tglAwal, tglAkhir) {
     var totalPelunasanPokok = 0;
     var totalPencairanPinjamanKas = 0;
     var totalKasKeluarOps = 0;
+    var totalPenguranganModal = 0;
+    var totalKoreksiSalahInput = 0;
     var totalBebanBungaInvestorBank = 0;
 
-    if (sheetJurnal && sheetJurnal.getLastRow() > 1) {
-      var dataJrn = sheetJurnal.getRange(2, 1, sheetJurnal.getLastRow() - 1, 7).getValues();
-      for (var i = 0; i < dataJrn.length; i++) {
-        var row = dataJrn[i];
-        var tglRow = parseDateRobust(row[1]);
-        if (!tglRow) continue;
+    for (var i = 0; i < dataJrnAll.length; i++) {
+      var row = dataJrnAll[i];
+      var tglRow = parseDateRobust(row[1]);
+      if (!tglRow) continue;
 
-        if (tglRow >= dStart && tglRow <= dEnd) {
-          var idJrn = safeVal(row[0], "-");
-          var kat = safeVal(row[2], "");
-          var ket = safeVal(row[3], "");
-          var jml = safeNum(row[4], 0);
+      if (tglRow >= dStart && tglRow <= dEnd) {
+        var idJrn = safeVal(row[0], "-");
+        var kat = safeVal(row[2], "").toUpperCase().trim();
+        var ket = safeVal(row[3], "");
+        var jml = safeNum(row[4], 0);
 
-          if (kat === "PENDAPATAN_BUNGA") totalPendapatanBunga += jml;
-          else if (kat === "PENDAPATAN_ADMIN") totalPendapatanAdmin += jml;
-          else if (kat === "PENDAPATAN_ADENDUM") totalPendapatanAdendum += jml;
-          else if (kat === "KAS_PERPANJANGAN") totalKasPerpanjangan += jml;
-          else if (kat === "KAS_MASUK_LAIN") totalKasMasukLain += jml;
-          else if (kat === "PELUNASAN_POKOK") totalPelunasanPokok += jml;
-          else if (kat === "KAS_MASUK_MODAL") totalKasMasukModal += jml;
-          else if (kat === "PENYALURAN_PINJAMAN") totalPencairanPinjamanKas += jml;
-          else if (kat === "OPERASIONAL_KELUAR") totalKasKeluarOps += jml;
-          else if (["BEBAN_BUNGA_BANK", "BEBAN_BAGI_HASIL"].indexOf(kat) !== -1) totalBebanBungaInvestorBank += jml;
+        if (kat === "PENDAPATAN_BUNGA") totalPendapatanBunga += jml;
+        else if (kat === "PENDAPATAN_ADMIN") totalPendapatanAdmin += jml;
+        else if (kat === "PENDAPATAN_ADENDUM") totalPendapatanAdendum += jml;
+        else if (kat === "KAS_PERPANJANGAN") totalKasPerpanjangan += jml;
+        else if (kat === "KAS_MASUK_LAIN") totalKasMasukLain += jml;
+        else if (kat === "PELUNASAN_POKOK") totalPelunasanPokok += jml;
+        else if (kat === "KAS_MASUK_MODAL") totalKasMasukModal += jml;
+        else if (kat === "PENYALURAN_PINJAMAN") totalPencairanPinjamanKas += jml;
+        else if (kat === "OPERASIONAL_KELUAR") totalKasKeluarOps += jml;
+        else if (kat === "PENGURANGAN_MODAL") totalPenguranganModal += jml;
+        else if (kat === "KOREKSI_SALAH_INPUT") totalKoreksiSalahInput += jml;
+        else if (["BEBAN_BUNGA_BANK", "BEBAN_BAGI_HASIL"].indexOf(kat) !== -1) totalBebanBungaInvestorBank += jml;
 
-          var posAkun = petakanPosisiDebetKredit(kat, jml);
-          totalDebetPeriode += posAkun.debetVal;
-          totalKreditPeriode += posAkun.kreditVal;
+        var posAkun = petakanPosisiDebetKredit(kat, jml);
+        totalDebetPeriode += posAkun.debetVal;
+        totalKreditPeriode += posAkun.kreditVal;
 
-          listJurnalFiltered.push({
-            idJurnal: idJrn,
-            tglStr: formatDateSafe(tglRow, tz),
-            kategori: kat,
-            keterangan: ket,
-            jumlah: jml,
-            akunDebet: posAkun.akunDebet,
-            akunKredit: posAkun.akunKredit,
-            debetVal: posAkun.debetVal,
-            kreditVal: posAkun.kreditVal
-          });
-        }
+        listJurnalFiltered.push({
+          idJurnal: idJrn,
+          tglStr: formatDateSafe(tglRow, tz),
+          kategori: kat,
+          keterangan: ket,
+          jumlah: jml,
+          akunDebet: posAkun.akunDebet,
+          akunKredit: posAkun.akunKredit,
+          debetVal: posAkun.debetVal,
+          kreditVal: posAkun.kreditVal
+        });
       }
     }
 
@@ -108,7 +136,8 @@ function getExportLaporanDataFiltered(dbId, periodeType, tglAwal, tglAkhir) {
     var totalPiutangBerjalan = 0;
 
     if (sheetTrx && sheetTrx.getLastRow() > 1) {
-      var dataTrx = sheetTrx.getRange(2, 1, sheetTrx.getLastRow() - 1, 26).getValues();
+      var fetchColsTrx = Math.max(sheetTrx.getLastColumn(), 26);
+      var dataTrx = sheetTrx.getRange(2, 1, sheetTrx.getLastRow() - 1, fetchColsTrx).getValues();
       for (var j = 0; j < dataTrx.length; j++) {
         var rowT = dataTrx[j];
         var tglAkad = parseDateRobust(rowT[2]);
@@ -135,7 +164,7 @@ function getExportLaporanDataFiltered(dbId, periodeType, tglAwal, tglAkhir) {
     var arusKasBersihOperasional = penerimaanKasOperasional - pengeluaranKasOperasional;
 
     var penerimaanKasPendanaan = totalKasMasukModal;
-    var pengeluaranKasPendanaan = totalBebanBungaInvestorBank;
+    var pengeluaranKasPendanaan = totalBebanBungaInvestorBank + totalPenguranganModal + totalKoreksiSalahInput;
     var arusKasBersihPendanaan = penerimaanKasPendanaan - pengeluaranKasPendanaan;
 
     var kenaikanPenurunanKas = arusKasBersihOperasional + arusKasBersihPendanaan;
@@ -156,7 +185,7 @@ function getExportLaporanDataFiltered(dbId, periodeType, tglAwal, tglAkhir) {
           totalPiutangBerjalan: totalPiutangBerjalan,
           totalKasMasukModal: totalKasMasukModal,
           totalPelunasanPokok: totalPelunasanPokok,
-          
+
           // RINCIAN TERPISAH UNTUK LUARAN
           totalPendapatanBunga: totalPendapatanBunga,
           totalPendapatanAdmin: totalPendapatanAdmin,
@@ -165,12 +194,14 @@ function getExportLaporanDataFiltered(dbId, periodeType, tglAwal, tglAkhir) {
           totalPendapatanBungaAdmin: totalPendapatanBungaAdmin,
           totalKasMasukLain: totalKasMasukLain,
           totalPendapatanOperasional: totalPendapatanOperasional,
-          
+
           totalKasKeluarOps: totalKasKeluarOps,
+          totalPenguranganModal: totalPenguranganModal,
+          totalKoreksiSalahInput: totalKoreksiSalahInput,
           totalBebanBungaInvestorBank: totalBebanBungaInvestorBank,
           totalBebanOperasional: totalBebanOperasional,
           labaBersihOperasional: labaBersihOperasional,
-          
+
           penerimaanKasOperasional: penerimaanKasOperasional,
           pengeluaranKasOperasional: pengeluaranKasOperasional,
           arusKasBersihOperasional: arusKasBersihOperasional,
@@ -180,6 +211,7 @@ function getExportLaporanDataFiltered(dbId, periodeType, tglAwal, tglAkhir) {
           saldoAwalKas: saldoAwalKas,
           kenaikanPenurunanKas: kenaikanPenurunanKas,
           saldoAkhirKas: saldoAkhirKas,
+          saldoKasBersih: saldoAkhirKas,
           totalDebetPeriode: totalDebetPeriode,
           totalKreditPeriode: totalKreditPeriode,
           isBalance: isBalance,
@@ -190,6 +222,7 @@ function getExportLaporanDataFiltered(dbId, periodeType, tglAwal, tglAkhir) {
     };
 
   } catch (err) {
+    Logger.log("Error getExportLaporanDataFiltered: " + err.toString());
     return { status: "FAILED", pesan: "Gagal menyusun laporan: " + err.toString() };
   }
 }
@@ -209,8 +242,8 @@ function getLaporanKeuanganAkuntabel(dbId, periodeType, tglAwal, tglAkhir) {
 
 function hitungRangeTanggalPeriode(type, startStr, endStr, tz) {
   var now = new Date();
-  var dStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-  var dEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+  var dStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  var dEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
   type = String(type || 'BULAN_INI').toUpperCase();
 
@@ -219,16 +252,14 @@ function hitungRangeTanggalPeriode(type, startStr, endStr, tz) {
   } else if (type === 'MINGGU_INI') {
     var day = now.getDay();
     var diffToMon = now.getDate() - day + (day === 0 ? -6 : 1);
-    dStart = new Date(now.setDate(diffToMon));
-    dStart.setHours(0, 0, 0, 0);
-    dEnd = new Date();
-    dEnd.setHours(23, 59, 59, 999);
+    dStart = new Date(now.getFullYear(), now.getMonth(), diffToMon, 0, 0, 0, 0);
+    dEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
   } else if (type === 'BULAN_INI') {
-    dStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
-    dEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    dStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    dEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
   } else if (type === 'TAHUN_INI') {
-    dStart = new Date(now.getFullYear(), 0, 1, 0, 0, 0);
-    dEnd = new Date(now.getFullYear(), 11, 31, 23, 59, 59);
+    dStart = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+    dEnd = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
   } else if (type === 'CUSTOM' && startStr && endStr) {
     var pStart = parseDateRobust(startStr);
     var pEnd = parseDateRobust(endStr);

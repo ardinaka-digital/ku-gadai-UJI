@@ -3,6 +3,8 @@
  * FILE          : adm_keuangan.gs
  * MODULE        : Modul Akuntansi Keuangan, Arus Kas Real-Time, & Jurnal
  * DEVELOPER     : ardinakadigital@gmail.com
+ * UPDATED       : Tahap 1 — Pisahkan getLaporanKeuanganKumulatif agar tidak
+ *                 bentrok dengan adm_laporan.gs & selaraskan return saldo kas
  * ============================================================================
  */
 
@@ -16,20 +18,26 @@ function getRealtimeSaldoKas(dbId) {
       }
     }
 
-    if (!dbId || String(dbId).trim() === "") return 0;
+    if (!dbId || String(dbId).trim() === "") {
+      return { status: "SUCCESS", saldoAkhirKas: 0, saldoKasBersih: 0, saldoAwalKas: 0 };
+    }
 
-    var resLaporan = getLaporanKeuanganAkuntabel(dbId);
+    var resLaporan = getLaporanKeuanganKumulatif(dbId);
     if (resLaporan && resLaporan.status === "SUCCESS" && resLaporan.laporan) {
+      var saldo = resLaporan.laporan.saldoAkhirKas !== undefined
+        ? resLaporan.laporan.saldoAkhirKas
+        : (resLaporan.laporan.saldoKasBersih || 0);
       return {
         status: "SUCCESS",
-        saldoAkhirKas: resLaporan.laporan.saldoAkhirKas !== undefined ? resLaporan.laporan.saldoAkhirKas : (resLaporan.laporan.saldoKasBersih || 0),
+        saldoAkhirKas: saldo,
+        saldoKasBersih: saldo,
         saldoAwalKas: resLaporan.laporan.saldoAwalKas || 0
       };
     }
-    return 0;
-  } catch(e) {
+    return { status: "SUCCESS", saldoAkhirKas: 0, saldoKasBersih: 0, saldoAwalKas: 0 };
+  } catch (e) {
     Logger.log("Error getRealtimeSaldoKas: " + e.toString());
-    return 0;
+    return { status: "FAILED", saldoAkhirKas: 0, saldoKasBersih: 0, saldoAwalKas: 0, pesan: e.toString() };
   }
 }
 
@@ -43,12 +51,17 @@ function simpanKasOperasional(dbId, jenis, keterangan, nominal) {
     catatJurnalKeuangan(dbId, kategori, keterangan, num, "MANUAL");
 
     return { status: "SUCCESS", pesan: "Pencatatan Kas " + jenis + " berhasil disimpan!" };
-  } catch(e) {
+  } catch (e) {
     return { status: "FAILED", pesan: e.toString() };
   }
 }
 
-function getLaporanKeuanganAkuntabel(dbId) {
+/**
+ * Laporan keuangan KUMULATIF (seluruh riwayat tanggal tanpa filter bulan).
+ * Di-rename dari getLaporanKeuanganAkuntabel agar tidak bentrok dengan
+ * fungsi getLaporanKeuanganAkuntabel(dbId, periodeType, tglAwal, tglAkhir) di adm_laporan.gs.
+ */
+function getLaporanKeuanganKumulatif(dbId) {
   try {
     if (!dbId || String(dbId).trim() === "") {
       return { status: "FAILED", pesan: "ID Database Toko kosong!" };
@@ -72,13 +85,13 @@ function getLaporanKeuanganAkuntabel(dbId) {
 
     var totalPenyaluran = 0;
     var totalPiutangAktif = 0;
-    
+
     var totalPendapatanBunga = 0;
     var totalPendapatanAdmin = 0;
     var totalPendapatanAdendum = 0;
     var totalKasPerpanjangan = 0;
     var totalKasMasukLain = 0;
-    
+
     var totalPelunasanPokok = 0;
     var totalKasMasukModal = 0;
     var totalKasKeluarOps = 0;
@@ -185,6 +198,8 @@ function getLaporanKeuanganAkuntabel(dbId) {
         totalKasMasuk: totalKasMasuk,
         totalKasKeluar: totalKasKeluar,
         saldoKasBersih: saldoKasBersih,
+        saldoAkhirKas: saldoKasBersih,
+        saldoAwalKas: 0,
         labaBersihOperasional: labaBersihOperasional,
         totalDebetAkumulasi: totalDebetAkumulasi,
         totalKreditAkumulasi: totalKreditAkumulasi,
@@ -193,8 +208,8 @@ function getLaporanKeuanganAkuntabel(dbId) {
       },
       jurnal: listJurnal.reverse()
     };
-  } catch(err) {
-    Logger.log("Error getLaporanKeuanganAkuntabel: " + err.toString());
+  } catch (err) {
+    Logger.log("Error getLaporanKeuanganKumulatif: " + err.toString());
     return { status: "FAILED", pesan: err.toString() };
   }
 }
@@ -208,7 +223,7 @@ function petakanPosisiDebetKredit(kat, nominal) {
     kreditVal: val
   };
 
-  switch(kat) {
+  switch (kat) {
     case "PENYALURAN_PINJAMAN":
       res.akunDebet = "[1-1020] Piutang Gadai";
       res.akunKredit = "[1-1010] Kas Operasional";

@@ -3,6 +3,8 @@
  * FILE          : nasabah.gs
  * MODULE        : Service Portal Nasabah, Link QRIS Toko & Cetak Nota Akad
  * DEVELOPER     : ardinakadigital@gmail.com
+ * UPDATED       : Tahap 1 — Jadikan getRiwayatBayarNasabah satu-satunya sumber
+ *                 (case-insensitive, null-safe, dengan guard dbId & logging)
  * ============================================================================
  */
 
@@ -32,7 +34,7 @@ function loginNasabah(nik, kodeTagihan, activeDbId) {
                 targetDbId = tempDbId;
                 break;
               }
-            } catch(e) {}
+            } catch (e) {}
           }
         }
       }
@@ -51,7 +53,7 @@ function loginNasabah(nik, kodeTagihan, activeDbId) {
       status: "SUCCESS",
       data: trxData
     };
-  } catch(err) {
+  } catch (err) {
     return { status: "FAILED", pesan: "Error Server: " + err.toString() };
   }
 }
@@ -61,7 +63,8 @@ function checkTagihanInDb(dbId, cleanNik, cleanKode) {
   var lastRow = sheet.getLastRow();
   if (lastRow <= 1) return null;
 
-  var data = sheet.getRange(2, 1, lastRow - 1, 26).getValues();
+  var fetchCols = Math.max(sheet.getLastColumn(), 26);
+  var data = sheet.getRange(2, 1, lastRow - 1, fetchCols).getValues();
   var tz = getScriptTz();
 
   var tokoInfo = getStoreInfoByDbId(dbId);
@@ -125,12 +128,12 @@ function getStoreInfoByDbId(dbId) {
     if (lastRow > 1) {
       var data = masterSheet.getRange(2, 1, lastRow - 1, 13).getValues();
       var formulas = masterSheet.getRange(2, 11, lastRow - 1, 1).getFormulas();
-      
+
       for (var i = 0; i < data.length; i++) {
         var dbLinkStr = formulas[i][0] || String(data[i][10]);
         if (dbLinkStr.indexOf(dbId) !== -1) {
           var bankList = [];
-          try { bankList = JSON.parse(data[i][12] || "[]"); } catch(e) {}
+          try { bankList = JSON.parse(data[i][12] || "[]"); } catch (e) {}
 
           return {
             namaToko: data[i][1] || "KU-GADAI PRO",
@@ -141,23 +144,35 @@ function getStoreInfoByDbId(dbId) {
         }
       }
     }
-  } catch(e) {}
+  } catch (e) {}
   return { namaToko: "KU-GADAI PRO", alamatToko: "Penyaluran Gadai Terintegrasi", qrisUrl: "", bankAccounts: [] };
 }
 
+/**
+ * Fungsi tunggal riwayat pembayaran nasabah (digunakan oleh nasabah.gs & adm_transaksi.gs).
+ * Case-insensitive & aman jika kodeTagihan/idTrx kosong.
+ */
 function getRiwayatBayarNasabah(dbId, kodeTagihan, idTrx) {
   var list = [];
   try {
+    if (!dbId || String(dbId).trim() === "") return list;
     var sheet = getStoreKeuanganSheet(dbId);
+    if (!sheet) return list;
+
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) return list;
 
-    var data = sheet.getRange(2, 1, lastRow - 1, 7).getValues();
+    var targetKode = String(kodeTagihan || "").trim().toUpperCase();
+    var targetIdTrx = String(idTrx || "").trim().toUpperCase();
+    if (!targetKode && !targetIdTrx) return list;
+
+    var fetchCols = Math.max(sheet.getLastColumn(), 7);
+    var data = sheet.getRange(2, 1, lastRow - 1, fetchCols).getValues();
     var tz = getScriptTz();
 
     for (var i = 0; i < data.length; i++) {
-      var idRef = safeVal(data[i][5], "").toUpperCase();
-      if (idRef === kodeTagihan.toUpperCase() || idRef === idTrx.toUpperCase()) {
+      var idRef = safeVal(data[i][5], "").trim().toUpperCase();
+      if (idRef && ((targetKode && idRef === targetKode) || (targetIdTrx && idRef === targetIdTrx))) {
         var tglTrx = parseDateRobust(data[i][1]);
         list.push({
           idJurnal: safeVal(data[i][0], "-"),
@@ -168,7 +183,9 @@ function getRiwayatBayarNasabah(dbId, kodeTagihan, idTrx) {
         });
       }
     }
-  } catch(e) {}
+  } catch (e) {
+    Logger.log("Error getRiwayatBayarNasabah: " + e.toString());
+  }
   return list;
 }
 
@@ -185,7 +202,7 @@ function uploadBuktiBayarNasabah(dbId, rowNum, base64Data, fileName, noWaAdmin) 
     var rootFolders = DriveApp.getFoldersByName("KU-GADAI-APP");
     var folder = rootFolders.hasNext() ? rootFolders.next() : DriveApp.createFolder("KU-GADAI-APP");
     var file = folder.createFile(blob);
-    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch(e) {}
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
 
     var fileUrl = file.getUrl();
     sheet.getRange(rowNum, 23).setValue(fileUrl);
@@ -203,7 +220,7 @@ function uploadBuktiBayarNasabah(dbId, rowNum, base64Data, fileName, noWaAdmin) 
       fileUrl: fileUrl,
       waUrl: waUrl
     };
-  } catch(err) {
+  } catch (err) {
     return { status: "FAILED", pesan: "Gagal unggah: " + err.toString() };
   }
 }
